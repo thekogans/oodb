@@ -3,12 +3,12 @@ cmake_minimum_required(VERSION 3.16...3.25)
 # ==============================================================================
 # 1. Project Initialization & Program Metadata
 # ==============================================================================
-set(THEKOGANS_TRANSACTEDFILETEST_MAJOR_VERSION 0)
-set(THEKOGANS_TRANSACTEDFILETEST_MINOR_VERSION 2)
-set(THEKOGANS_TRANSACTEDFILETEST_PATCH_VERSION 0)
+set(THEKOGANS_FILETEST_MAJOR_VERSION 0)
+set(THEKOGANS_FILETEST_MINOR_VERSION 2)
+set(THEKOGANS_FILETEST_PATCH_VERSION 0)
 
-project(thekogans_transactedfiletest
-    VERSION ${THEKOGANS_TRANSACTEDFILETEST_MAJOR_VERSION}.${THEKOGANS_TRANSACTEDFILETEST_MINOR_VERSION}.${THEKOGANS_TRANSACTEDFILETEST_PATCH_VERSION}
+project(thekogans_filetest
+    VERSION ${THEKOGANS_FILETEST_MAJOR_VERSION}.${THEKOGANS_FILETEST_MINOR_VERSION}.${THEKOGANS_FILETEST_PATCH_VERSION}
     LANGUAGES C CXX
 )
 
@@ -22,23 +22,23 @@ find_package(thekogans_oodb 0.1 REQUIRED)
 # ==============================================================================
 # 3. Main Program Target Construction
 # ==============================================================================
-add_executable(thekogans_transactedfiletest)
+add_executable(thekogans_filetest)
 
 # Track program-specific versions if your internal source files depend on them
-target_compile_definitions(thekogans_transactedfiletest PRIVATE
-    THEKOGANS_TRANSACTEDFILETEST_MAJOR_VERSION=${THEKOGANS_TRANSACTEDFILETEST_MAJOR_VERSION}
-    THEKOGANS_TRANSACTEDFILETEST_MINOR_VERSION=${THEKOGANS_TRANSACTEDFILETEST_MINOR_VERSION}
-    THEKOGANS_TRANSACTEDFILETEST_PATCH_VERSION=${THEKOGANS_TRANSACTEDFILETEST_PATCH_VERSION}
+target_compile_definitions(thekogans_filetest PRIVATE
+    THEKOGANS_FILETEST_MAJOR_VERSION=${THEKOGANS_FILETEST_MAJOR_VERSION}
+    THEKOGANS_FILETEST_MINOR_VERSION=${THEKOGANS_FILETEST_MINOR_VERSION}
+    THEKOGANS_FILETEST_PATCH_VERSION=${THEKOGANS_FILETEST_PATCH_VERSION}
 )
 
 # Set up local headers search scope mirroring private = "yes"
-target_include_directories(thekogans_transactedfiletest PRIVATE
+target_include_directories(thekogans_filetest PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 # Program Source Units
-target_sources(thekogans_transactedfiletest PRIVATE
+target_sources(thekogans_filetest PRIVATE
     src/AllocatorEdgeCaseTests.cpp
     src/HeapWalkerCorruptionTests.cpp
     src/HeapWalkerReferenceCorruptionTests.cpp
@@ -49,11 +49,11 @@ target_sources(thekogans_transactedfiletest PRIVATE
 # 4. Dependency & System Subsystem Binding
 # ==============================================================================
 # Automatically injects include paths, target features, and linkage properties
-target_link_libraries(thekogans_transactedfiletest PRIVATE thekogans::thekogans_oodb thekogans::thekogans_util)
+target_link_libraries(thekogans_filetest PRIVATE thekogans::thekogans_oodb thekogans::thekogans_util)
 
 # Recreates <subsystem>Console</subsystem> specifically for Windows compiler drivers
 if(WIN32)
-    set_target_properties(thekogans_transactedfiletest PROPERTIES
+    set_target_properties(thekogans_filetest PROPERTIES
         WIN32_EXECUTABLE FALSE # Sets subsystem explicitly to CONSOLE instead of WINDOWS
     )
 endif()
