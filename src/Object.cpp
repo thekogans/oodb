@@ -17,13 +17,13 @@
 
 #include "thekogans/oodb/File.h"
 #if defined (THEKOGANS_OODB_TYPE_Static)
-    #include "thekogans/oodb/TransactedFileTypeDictionary.h"
-    #include "thekogans/oodb/TransactedFileBTreeAllocatorBTree.h"
-    #include "thekogans/oodb/TransactedFileBTreeAllocator.h"
-    #include "thekogans/oodb/TransactedFileBTreeRegistry.h"
-    #include "thekogans/oodb/TransactedFileSlabObjectDepot.h"
-    #include "thekogans/oodb/TransactedFileBTree.h"
-    #include "thekogans/oodb/TransactedFileObjects.h"
+    #include "thekogans/oodb/TypeDictionary.h"
+    #include "thekogans/oodb/BTreeAllocatorBTree.h"
+    #include "thekogans/oodb/BTreeAllocator.h"
+    #include "thekogans/oodb/BTreeRegistry.h"
+    #include "thekogans/oodb/SlabObjectDepot.h"
+    #include "thekogans/oodb/BTree.h"
+    #include "thekogans/oodb/Objects.h"
 #endif // defined (THEKOGANS_OODB_TYPE_Static)
 
 namespace thekogans {
@@ -34,14 +34,14 @@ namespace thekogans {
     #if defined (THEKOGANS_OODB_TYPE_Static)
         void File::Object::StaticInit () {
             File::Header::StaticInitEx ();
-            TransactedFileTypeDictionary::StaticInitEx ();
-            TransactedFileBTreeAllocator::StaticInitEx ();
-            TransactedFileBTreeRegistry::StaticInitEx ();
-            TransactedFileSlabObjectDepot::StaticInitEx ();
-            TransactedFileBTreeAllocatorBTree::Node::StaticInitEx ();
-            TransactedFileBTreeAllocatorBTree::StaticInitEx ();
-            TransactedFileBTree::Node::StaticInitEx ();
-            TransactedFileBTree::StaticInitEx ();
+            oodb::TypeDictionary::StaticInitEx ();
+            BTreeAllocator::StaticInitEx ();
+            BTreeRegistry::StaticInitEx ();
+            SlabObjectDepot::StaticInitEx ();
+            BTreeAllocatorBTree::Node::StaticInitEx ();
+            BTreeAllocatorBTree::StaticInitEx ();
+            BTree::Node::StaticInitEx ();
+            BTree::StaticInitEx ();
             StringObject::StaticInitEx ();
             StringArrayObject::StaticInitEx ();
             AddressArrayObject::StaticInitEx ();

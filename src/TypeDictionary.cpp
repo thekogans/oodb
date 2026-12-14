@@ -1,61 +1,61 @@
 // Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
-// This file is part of libthekogans_util.
+// This file is part of libthekogans_oodb.
 //
-// libthekogans_util is free software: you can redistribute it and/or modify
+// libthekogans_oodb is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// libthekogans_util is distributed in the hope that it will be useful,
+// libthekogans_oodb is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 #include <string>
 #include "thekogans/util/SizeT.h"
 #include "thekogans/util/LockGuard.h"
 #include "thekogans/util/Singleton.h"
-#include "thekogans/util/TransactedFile.h"
-#include "thekogans/util/TransactedFileTypeDictionary.h"
+#include "thekogans/oodb/File.h"
+#include "thekogans/oodb/TypeDictionary.h"
 
 namespace thekogans {
-    namespace util {
+    namespace oodb {
 
-        THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (thekogans::util::TransactedFileTypeDictionary, 1, 0)
+        THEKOGANS_OODB_IMPLEMENT_FILE_OBJECT (thekogans::oodb::TypeDictionary, 1, 0)
 
         namespace {
             struct SystemTypeDictionary :
-                    public DynamicCreatable::DefaultTypeDictionary,
-                    public Singleton<SystemTypeDictionary> {
+                    public util::DynamicCreatable::DefaultTypeDictionary,
+                    public util::Singleton<SystemTypeDictionary> {
                 SystemTypeDictionary () {
-                    types.push_back (TransactedFile::Header::TYPE);
-                    types.push_back (TransactedFileTypeDictionary::TYPE);
+                    types.push_back (File::Header::TYPE);
+                    types.push_back (oodb::TypeDictionary::TYPE);
                     // Add system types here.
                     for (std::size_t i = 0, count = types.size (); i < count; ++i) {
                         hashMap[types[i]] = FirstSystemId + i;
                     }
                 }
 
-                virtual IdType GetOrCreateTypeId (const HashedString &type) noexcept override {
+                virtual IdType GetOrCreateTypeId (const util::HashedString &type) noexcept override {
                     auto it = hashMap.find (type);
                     return it != hashMap.end () ? it->second : None;
                 }
 
-                virtual const HashedString &ResolveTypeId (IdType id) noexcept override {
+                virtual const util::HashedString &ResolveTypeId (IdType id) noexcept override {
                     if (id > MaxReservedId) {
-                        return HashedString::Empty;
+                        return util::HashedString::Empty;
                     }
                     id -= FirstSystemId;
-                    return id < types.size () ? types[id] : HashedString::Empty;
+                    return id < types.size () ? types[id] : util::HashedString::Empty;
                 }
             };
         }
 
-        DynamicCreatable::TypeDictionary::IdType TransactedFileTypeDictionary::GetOrCreateTypeId (const HashedString &type) {
+        util::DynamicCreatable::TypeDictionary::IdType TypeDictionary::GetOrCreateTypeId (const util::HashedString &type) {
             if (THEKOGANS_UTIL_UNLIKELY (type.empty ())) {
                 return None;
             }
@@ -63,7 +63,7 @@ namespace thekogans {
             if (THEKOGANS_UTIL_UNLIKELY (id != None)) {
                 return id;
             }
-            LockGuard<SpinLock> guard (spinLock);
+            util::LockGuard<util::SpinLock> guard (spinLock);
             std::size_t size = types.size ();
             id = DynamicCreatable::DefaultTypeDictionary::GetOrCreateTypeId (type);
             if (size != types.size ()) {
@@ -72,54 +72,54 @@ namespace thekogans {
             return id;
         }
 
-        const HashedString &TransactedFileTypeDictionary::ResolveTypeId (IdType id) {
+        const util::HashedString &TypeDictionary::ResolveTypeId (IdType id) {
             if (THEKOGANS_UTIL_UNLIKELY (id < FirstUserId)) {
                 return SystemTypeDictionary::Instance ()->ResolveTypeId (id);
             }
-            LockGuard<SpinLock> guard (spinLock);
+            util::LockGuard<util::SpinLock> guard (spinLock);
             return DynamicCreatable::DefaultTypeDictionary::ResolveTypeId (id);
         }
 
-        std::size_t TransactedFileTypeDictionary::Size (Serializer & /*serializer*/) noexcept {
-            LockGuard<SpinLock> guard (spinLock);
-            std::size_t size = UI32_SIZE + SizeT (types.size ()).Size ();
+        std::size_t TypeDictionary::Size (util::Serializer & /*serializer*/) noexcept {
+            util::LockGuard<util::SpinLock> guard (spinLock);
+            std::size_t size = util::UI32_SIZE + util::SizeT (types.size ()).Size ();
             for (const auto &type : types) {
                 size += type.Size ();
             }
             return size;
         }
 
-        void TransactedFileTypeDictionary::Read (Serializer &serializer) {
-            LockGuard<SpinLock> guard (spinLock);
-            ui32 magic;
+        void TypeDictionary::Read (util::Serializer &serializer) {
+            util::LockGuard<util::SpinLock> guard (spinLock);
+            util::ui32 magic;
             serializer >> magic;
-            if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
+            if (THEKOGANS_UTIL_LIKELY (magic == util::MAGIC32)) {
                 types.clear ();
                 hashMap.clear ();
-                SizeT count;
+                util::SizeT count;
                 serializer >> count;
                 types.resize (count);
                 for (std::size_t i = 0; i < count; ++i) {
-                    HashedString type;
+                    util::HashedString type;
                     serializer  >> type;
-                    types[i] = Serializable::TypeForType (type);
+                    types[i] = util::Serializable::TypeForType (type);
                     hashMap[types[i]] = FirstUserId + i;
                 }
             }
             else {
                 THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                    "Corrupt TransactedFileTypeDictionary in (%s).",
+                    "Corrupt TypeDictionary in (%s).",
                     file->GetPath ().c_str ());
             }
         }
 
-        void TransactedFileTypeDictionary::Write (Serializer &serializer) {
-            LockGuard<SpinLock> guard (spinLock);
-            serializer << MAGIC32 << SizeT (types.size ());
+        void TypeDictionary::Write (util::Serializer &serializer) {
+            util::LockGuard<util::SpinLock> guard (spinLock);
+            serializer << util::MAGIC32 << util::SizeT (types.size ());
             for (const auto &type : types) {
                 serializer << type;
             }
         }
 
-    } // namespace util
+    } // namespace oodb
 } // namespace thekogans

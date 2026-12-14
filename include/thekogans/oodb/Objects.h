@@ -34,7 +34,7 @@ namespace thekogans {
         /// Variable size string object.
         struct _LIB_THEKOGANS_OODB_DECL StringObject :
                 public File::Object,
-                public StringValue {
+                public util::StringValue {
             /// \brief
             /// StringObject is a \see{File::Object}.
             THEKOGANS_OODB_DECLARE_FILE_OBJECT (StringObject)
@@ -62,7 +62,7 @@ namespace thekogans {
         template<typename T>
         struct ArrayObject :
                 public File::Object,
-                public ArrayValue<T> {
+                public util::ArrayValue<T> {
             /// \brief
             /// StringArrayObject is a \see{File::Object}.
             THEKOGANS_OODB_DECLARE_FILE_OBJECT (ArrayObject<T>)
@@ -75,7 +75,7 @@ namespace thekogans {
             /// \param[in] value_ Value to initialize with.
             ArrayObject (
                 const std::vector<T> &value = std::vector<T> {}) :
-                ArrayValue<T> (value) {}
+                util::ArrayValue<T> (value) {}
 
             void AddValue (const T &value_) {
                 this->value.push_back (value_);
@@ -85,7 +85,7 @@ namespace thekogans {
 
         using StringArrayObject = ArrayObject<std::string>;
         using AddressArrayObject = ArrayObject<File::Object::Address>;
-        using GUIDArrayObject = ArrayObject<GUID>;
+        using GUIDArrayObject = ArrayObject<util::GUID>;
 
     } // namespace oodb
 } // namespace thekogans
