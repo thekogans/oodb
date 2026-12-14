@@ -23,9 +23,8 @@
     <cpp_header>$(organization)/$(project_directory)/BTree.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/BTreeAllocator.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/BTreeAllocatorBTree.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/BTreeRegistry.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/BTreeKeys.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/Cloneable.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/BTreeRegistry.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Config.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/File.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Header.h</cpp_header>
@@ -35,8 +34,8 @@
     <cpp_header>$(organization)/$(project_directory)/Objects.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Range.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Registry.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/SerializableValues.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/SlabObjectDepot.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/ToStringConvertible.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/TypeDictionary.h</cpp_header>
   </cpp_headers>
   <cpp_sources prefix = "src">
@@ -52,6 +51,7 @@
     <cpp_source>Object.cpp</cpp_source>
     <cpp_source>Objects.cpp</cpp_source>
     <cpp_source>Range.cpp</cpp_source>
+    <cpp_source>SerializableValues.cpp</cpp_source>
     <cpp_source>SlabObjectDepot.cpp</cpp_source>
     <cpp_source>Transaction.cpp</cpp_source>
     <cpp_source>TypeDictionary.cpp</cpp_source>

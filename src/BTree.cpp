@@ -1397,7 +1397,7 @@ namespace thekogans {
                 key = key->Clone ();
                 File::Object::Address valueAddress{0};
                 if (!header.IsValueIsObject ()) {
-                    Cloneable::SharedPtr clonable = value;
+                    util::Cloneable::SharedPtr clonable = value;
                     if (clonable != nullptr) {
                         value = clonable->Clone ();
                     }

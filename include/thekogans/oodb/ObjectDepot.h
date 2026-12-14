@@ -18,7 +18,7 @@
 struct _LIB_THEKOGANS_OODB_DECL ObjectDepot : public virtual RefCounted {
     THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (ObjectDepot)
 
-    virtual Object::Handle AddObject (Object::SharedPtr /*object*/) = 0;
+    virtual Object::Handle AddObject (Object &/*object*/) = 0;
     virtual Object::SharedPtr GetObject (Object::Handle /*handle*/) = 0;
     virtual util::ui32 GetObjectReferences (Object::Handle /*handle*/) = 0;
     virtual void AddObjectReference (Object::Handle /*handle*/) = 0;

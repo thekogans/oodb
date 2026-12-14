@@ -211,31 +211,29 @@ namespace thekogans {
             }
         }
 
-        File::Object::Handle SlabObjectDepot::AddObject (Object::SharedPtr object) {
-            if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
-                if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
-                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: SlabObjectDepot::AddObject can "
-                        "only be called during transaction in progress and allocation phases (%s).",
-                        File::Transaction::phaseName[file->GetTransactionPhase ()]);
-                }
-                File::Object::Handle handle = object->GetHandle ();
-                if (THEKOGANS_UTIL_LIKELY (handle)) {
-                    AddObjectReference (handle);
-                    return handle;
-                }
-                else {
-                    Slot *slot = AllocSlot ();
-                    if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
-                        util::LockGuard<util::SpinLock> guard (slot->spinLock);
-                        slot->references = 1;
-                        slot->offset = object->GetOffset ();
-                        slot->object.Reset (object.Get ());
-                        SetObjectHandle (*object, slot->handle);
-                        object->Producer<ObjectEvents>::Subscribe (*this);
-                        MarkSlotDirty (slot);
-                        return object->GetHandle ();
-                    }
+        File::Object::Handle SlabObjectDepot::AddObject (Object &object) {
+            if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
+                THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                    "Structural Logic Error: SlabObjectDepot::AddObject can "
+                    "only be called during transaction in progress and allocation phases (%s).",
+                    File::Transaction::phaseName[file->GetTransactionPhase ()]);
+            }
+            File::Object::Handle handle = object.GetHandle ();
+            if (THEKOGANS_UTIL_LIKELY (handle)) {
+                AddObjectReference (handle);
+                return handle;
+            }
+            else {
+                Slot *slot = AllocSlot ();
+                if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
+                    util::LockGuard<util::SpinLock> guard (slot->spinLock);
+                    slot->references = 1;
+                    slot->offset = object.GetOffset ();
+                    slot->object.Reset (&object);
+                    SetObjectHandle (object, slot->handle);
+                    object.Producer<ObjectEvents>::Subscribe (*this);
+                    MarkSlotDirty (slot);
+                    return object.GetHandle ();
                 }
             }
             return {};

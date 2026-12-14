@@ -16,7 +16,7 @@
 // along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 /// \brief
-/// TransactedFile implements a two phase commit. The
+/// File implements a two phase commit. The
 /// first phase (PHASE_ALLOC) will have all \see{Object}s
 /// allocate the space they need to commit themselves to
 /// disk. The space is allocated using an \see{Allocator}.

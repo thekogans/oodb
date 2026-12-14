@@ -27,9 +27,9 @@
 #include "thekogans/util/Serializable.h"
 #include "thekogans/util/Serializer.h"
 #include "thekogans/util/SlabAllocatorImpl.h"
+#include "thekogans/util/Cloneable.h"
+#include "thekogans/util/ToStringConvertible.h"
 #include "thekogans/oodb/Config.h"
-#include "thekogans/oodb/Cloneable.h"
-#include "thekogans/oodb/ToStringConvertible.h"
 #include "thekogans/oodb/File.h"
 
 namespace thekogans {
@@ -63,8 +63,8 @@ namespace thekogans {
             /// Key adds order to the \see{Serializable}.
             struct _LIB_THEKOGANS_OODB_DECL Key :
                     public virtual util::Serializable,
-                    public Cloneable,
-                    public ToStringConvertible {
+                    public util::Cloneable,
+                    public util::ToStringConvertible {
                 /// \brief
                 /// Key is a \see{util::DynamicCreatable} abstract base.
                 THEKOGANS_UTIL_DECLARE_DYNAMIC_CREATABLE_ABSTRACT_BASE (Key)

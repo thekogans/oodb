@@ -36,8 +36,8 @@ int main (
     THEKOGANS_UTIL_LOG_ADD_LOGGER (
         thekogans::util::Logger::SharedPtr (new thekogans::util::ConsoleLogger));
     THEKOGANS_UTIL_IMPLEMENT_LOG_FLUSHER;
-    //RunObjectDepotTest ("test.db");
-    StressTestObjectDepot ("test.db");
+    RunObjectDepotTest ("test.db");
+    //StressTestObjectDepot ("test.db");
     //TortureTestObjectDepot ("test.db");
     return 0;
 }

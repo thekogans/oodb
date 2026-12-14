@@ -1,19 +1,19 @@
 // Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
-// This file is part of libthekogans_util.
+// This file is part of libthekogans_oodb.
 //
-// libthekogans_util is free software: you can redistribute it and/or modify
+// libthekogans_oodb is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// libthekogans_util is distributed in the hope that it will be useful,
+// libthekogans_oodb is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 #include <atomic>
 #include <chrono>
@@ -22,27 +22,27 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "thekogans/util/TransactedFile.h"
-#include "thekogans/util/TransactedFileTypeDictionary.h"
-#include "thekogans/util/TransactedFileBTreeAllocator.h"
-#include "thekogans/util/TransactedFileBTreeRegistry.h"
-#include "thekogans/util/TransactedFileSlabObjectDepot.h"
-#include "thekogans/util/TransactedFileBTree.h"
-#include "thekogans/util/TransactedFileObjects.h"
+#include "thekogans/oodb/File.h"
+#include "thekogans/oodb/TypeDictionary.h"
+#include "thekogans/oodb/BTreeAllocator.h"
+#include "thekogans/oodb/BTreeRegistry.h"
+#include "thekogans/oodb/SlabObjectDepot.h"
+#include "thekogans/oodb/BTree.h"
+#include "thekogans/oodb/Objects.h"
 
-using namespace thekogans::util;
+using namespace thekogans;
 
 void TortureTestObjectDepot (const std::string &dbPath) {
-    constexpr ui32 MAX_SLABS = 16;
-    constexpr ui32 SLOTS_PER_SLAB = 16; // 256 max slots (slot 0 reserved -> 255 usable)
-    constexpr ui32 BUCKETS = 256;
+    constexpr util::ui32 MAX_SLABS = 16;
+    constexpr util::ui32 SLOTS_PER_SLAB = 16; // 256 max slots (slot 0 reserved -> 255 usable)
+    constexpr util::ui32 BUCKETS = 256;
     constexpr int NUM_THREADS = 8;
     constexpr int OPS_PER_THREAD = 25000;
 
     auto startTime = std::chrono::steady_clock::now ();
 
     struct SharedEntry {
-        std::atomic<ui64> rawHandle{0};
+        std::atomic<util::ui64> rawHandle{0};
     };
     std::vector<SharedEntry> sharedTable (BUCKETS);
     std::atomic<std::size_t> counter{0};
@@ -51,29 +51,29 @@ void TortureTestObjectDepot (const std::string &dbPath) {
     // WAVE 1: Unthrottled Capacity Saturation & Treiber Freelist ABA Storm
     // =========================================================================
     {
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian,
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian,
             dbPath,
             true,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry,
-            new TransactedFileSlabObjectDepot (MAX_SLABS, SLOTS_PER_SLAB),
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry,
+            new oodb::SlabObjectDepot (MAX_SLABS, SLOTS_PER_SLAB),
             true);
 
-        TransactedFile::Registry *registry = file->GetRegistry ();
-        TransactedFile::ObjectDepot *depot = file->GetObjectDepot ();
+        oodb::File::Registry *registry = file->GetRegistry ();
+        oodb::File::ObjectDepot *depot = file->GetObjectDepot ();
         std::atomic<bool> start{false};
-        std::atomic<ui64> capacityHits{0};
+        std::atomic<util::ui64> capacityHits{0};
 
-        TransactedFile::Transaction transaction (file.Get ());
+        oodb::File::Transaction transaction (file.Get ());
 
         std::vector<std::thread> workers;
         for (int t = 0; t < NUM_THREADS; ++t) {
             workers.emplace_back ([&, t] () {
                 std::mt19937 rng (1000 + t);
                 std::uniform_int_distribution<int> opDist (0, 99);
-                std::uniform_int_distribution<ui32> idxDist (0, BUCKETS - 1);
+                std::uniform_int_distribution<util::ui32> idxDist (0, BUCKETS - 1);
 
                 while (!start.load (std::memory_order_acquire)) {
                     std::this_thread::yield ();
@@ -81,18 +81,18 @@ void TortureTestObjectDepot (const std::string &dbPath) {
 
                 for (int op = 0; op < OPS_PER_THREAD; ++op) {
                     int choice = opDist (rng);
-                    ui32 bucket = idxDist (rng);
+                    util::ui32 bucket = idxDist (rng);
 
                     if (choice < 40) {
                         // Unthrottled AddObject: slams past capacity and verifies clean {} backpressure
-                        auto obj = TransactedFile::Object::Create<StringObject> (
+                        auto obj = oodb::File::Object::Create<oodb::StringObject> (
                             file.Get (), 0, "wave1_t" + std::to_string (t) + "_op" + std::to_string (op));
-                        TransactedFile::Object::Handle h = depot->AddObject (obj);
+                        oodb::File::Object::Handle h = depot->AddObject (*obj);
                         if (h) {
                             registry->InsertValue ("key_" + std::to_string (++counter), obj);
-                            ui64 prev = sharedTable[bucket].rawHandle.exchange (h.value, std::memory_order_acq_rel);
+                            util::ui64 prev = sharedTable[bucket].rawHandle.exchange (h.value, std::memory_order_acq_rel);
                             if (prev != 0) {
-                                depot->ReleaseObjectReference (TransactedFile::Object::Handle (prev));
+                                depot->ReleaseObjectReference (oodb::File::Object::Handle (prev));
                             }
                         }
                         else {
@@ -101,18 +101,18 @@ void TortureTestObjectDepot (const std::string &dbPath) {
                     }
                     else if (choice < 75) {
                         // Aggressive free-list recycling to drive ABA generation counters
-                        ui64 prev = sharedTable[bucket].rawHandle.exchange (0, std::memory_order_acq_rel);
+                        util::ui64 prev = sharedTable[bucket].rawHandle.exchange (0, std::memory_order_acq_rel);
                         if (prev != 0) {
-                            depot->ReleaseObjectReference (TransactedFile::Object::Handle (prev));
+                            depot->ReleaseObjectReference (oodb::File::Object::Handle (prev));
                         }
                     }
                     else {
                         // Stale handle probe (previous generation must always return nullptr)
-                        ui64 raw = sharedTable[bucket].rawHandle.load (std::memory_order_acquire);
+                        util::ui64 raw = sharedTable[bucket].rawHandle.load (std::memory_order_acquire);
                         if (raw != 0) {
-                            TransactedFile::Object::Handle curr (raw);
+                            oodb::File::Object::Handle curr (raw);
                             if (curr.GetGeneration () > 0) {
-                                TransactedFile::Object::Handle stale (curr.GetIndex (), curr.GetGeneration () - 1);
+                                oodb::File::Object::Handle stale (curr.GetIndex (), curr.GetGeneration () - 1);
                                 THEKOGANS_UTIL_ASSERT (depot->GetObject (stale) == nullptr, "Wave 1: Stale handle resolved!\n");
                             }
                         }
@@ -127,11 +127,11 @@ void TortureTestObjectDepot (const std::string &dbPath) {
         }
 
         // Top off any empty buckets so Wave 2 has a dense set of live handles
-        for (ui32 i = 0; i < BUCKETS; ++i) {
+        for (util::ui32 i = 0; i < BUCKETS; ++i) {
             if (sharedTable[i].rawHandle.load (std::memory_order_relaxed) == 0) {
-                auto obj = TransactedFile::Object::Create<StringObject> (
+                auto obj = oodb::File::Object::Create<oodb::StringObject> (
                     file.Get (), 0, "wave1_fill_" + std::to_string (i));
-                TransactedFile::Object::Handle h = depot->AddObject (obj);
+                oodb::File::Object::Handle h = depot->AddObject (*obj);
                 if (h) {
                     sharedTable[i].rawHandle.store (h.value, std::memory_order_relaxed);
                     registry->InsertValue ("key_" + std::to_string (++counter), obj);
@@ -148,8 +148,8 @@ void TortureTestObjectDepot (const std::string &dbPath) {
     // =========================================================================
     {
         // Reopen file: all slabs[i] == nullptr and all WeakPtr caches are cold
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::ObjectDepot *depot = file->GetObjectDepot ();
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::ObjectDepot *depot = file->GetObjectDepot ();
 
         std::atomic<bool> start{false};
 
@@ -163,10 +163,10 @@ void TortureTestObjectDepot (const std::string &dbPath) {
                 // Every thread marches sequentially through the EXACT same buckets in lockstep
                 // to maximize simultaneous cold-slab and cold-object deserialization collisions!
                 for (int pass = 0; pass < 20; ++pass) {
-                    for (ui32 i = 0; i < BUCKETS; ++i) {
-                        ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
+                    for (util::ui32 i = 0; i < BUCKETS; ++i) {
+                        util::ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
                         if (raw != 0) {
-                            TransactedFile::Object::Handle h (raw);
+                            oodb::File::Object::Handle h (raw);
                             auto obj = depot->GetObject (h);
                             THEKOGANS_UTIL_ASSERT (obj != nullptr, "Wave 2: Cold GetObject returned nullptr!\n");
                             THEKOGANS_UTIL_ASSERT (obj->GetHandle () == h, "Wave 2: Handle mismatch after cold load!\n");
@@ -188,23 +188,23 @@ void TortureTestObjectDepot (const std::string &dbPath) {
     // WAVE 3: Live Block Reallocation + Transaction Abort (Incremental Rollback)
     // =========================================================================
     {
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::Registry *registry = file->GetRegistry ();
-        TransactedFile::ObjectDepot *depot = file->GetObjectDepot ();
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::Registry *registry = file->GetRegistry ();
+        oodb::File::ObjectDepot *depot = file->GetObjectDepot ();
 
         // Snapshot committed values before mutating
         std::vector<std::string> committedStrings (BUCKETS);
-        for (ui32 i = 0; i < BUCKETS; ++i) {
-            ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
+        for (util::ui32 i = 0; i < BUCKETS; ++i) {
+            util::ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
             if (raw != 0) {
-                StringObject::SharedPtr obj = depot->GetObject (TransactedFile::Object::Handle (raw));
+                oodb::StringObject::SharedPtr obj = depot->GetObject (oodb::File::Object::Handle (raw));
                 THEKOGANS_UTIL_ASSERT (obj != nullptr, "Wave 3: Pre-abort lookup failed!\n");
                 committedStrings[i] = obj->value;
             }
         }
 
         {
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             std::atomic<bool> start{false};
 
             std::vector<std::thread> workers;
@@ -216,22 +216,22 @@ void TortureTestObjectDepot (const std::string &dbPath) {
 
                     // Each thread mutates a disjoint stripe of live objects to force block reallocations
                     // while also churning free/alloc slots to dirty both slabs and slots
-                    for (ui32 i = t; i < BUCKETS; i += NUM_THREADS) {
-                        ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
+                    for (util::ui32 i = t; i < BUCKETS; i += NUM_THREADS) {
+                        util::ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
                         if (raw != 0) {
-                            TransactedFile::Object::Handle h (raw);
+                            oodb::File::Object::Handle h (raw);
                             if ((i & 1) == 0) {
-                                // Grow payload massively -> forces block reallocation -> OnTransactedFileObjectAllocBlock
-                                StringObject::SharedPtr obj = depot->GetObject (h);
+                                // Grow payload massively -> forces block reallocation -> OnObjectAllocBlock
+                                oodb::StringObject::SharedPtr obj = depot->GetObject (h);
                                 obj->value = std::string (2048, 'X') + "_uncommitted_" + std::to_string (i);
                                 obj->SetDirty ();
                             }
                             else {
                                 // Release & allocate new slot -> dirties slots and potentially new slabs
                                 depot->ReleaseObjectReference (h);
-                                auto replacement = TransactedFile::Object::Create<StringObject> (
+                                auto replacement = oodb::File::Object::Create<oodb::StringObject> (
                                     file.Get (), 0, "uncommitted_replacement_" + std::to_string (i));
-                                depot->AddObject (replacement);
+                                depot->AddObject (*replacement);
                                 registry->InsertValue ("key_" + std::to_string (++counter), replacement);
                             }
                         }
@@ -249,12 +249,12 @@ void TortureTestObjectDepot (const std::string &dbPath) {
         }
 
         // Verify incremental Read() rolled back every single handle, refcount, and payload
-        for (ui32 i = 0; i < BUCKETS; ++i) {
-            ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
+        for (util::ui32 i = 0; i < BUCKETS; ++i) {
+            util::ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
             if (raw != 0) {
-                TransactedFile::Object::Handle h (raw);
+                oodb::File::Object::Handle h (raw);
                 THEKOGANS_UTIL_ASSERT (depot->GetObjectReferences (h) == 1, "Wave 3: Refcount not reverted on abort!\n");
-                StringObject::SharedPtr obj = depot->GetObject (h);
+                oodb::StringObject::SharedPtr obj = depot->GetObject (h);
                 THEKOGANS_UTIL_ASSERT (obj != nullptr, "Wave 3: Object lost after abort!\n");
                 THEKOGANS_UTIL_ASSERT (obj->value == committedStrings[i], "Wave 3: Payload not reverted on abort!\n");
             }
@@ -267,27 +267,27 @@ void TortureTestObjectDepot (const std::string &dbPath) {
     // WAVE 4: Concurrent Multi-Tree Contention + Whole-Tree Destruction + Audit
     // =========================================================================
     {
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::Registry *registry = file->GetRegistry ();
-        TransactedFile::ObjectDepot *depot = file->GetObjectDepot ();
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::Registry *registry = file->GetRegistry ();
+        oodb::File::ObjectDepot *depot = file->GetObjectDepot ();
 
         constexpr int NUM_TREES = 4;
         constexpr int KEYS_PER_TREE = 64;
-        std::vector<TransactedFileBTree::SharedPtr> trees (NUM_TREES);
+        std::vector<oodb::BTree::SharedPtr> trees (NUM_TREES);
 
         {
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
 
             for (int tr = 0; tr < NUM_TREES; ++tr) {
-                trees[tr] = TransactedFile::Object::Create<TransactedFileBTree> (
-                    file.Get (), 0, StringKey::GetContext (), SerializableHeader (), true);
+                trees[tr] = oodb::File::Object::Create<oodb::BTree> (
+                    file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), true);
                 registry->InsertValue ("torture_tree_" + std::to_string (tr), trees[tr]);
             }
 
             // Collect compact list of live handles
-            std::vector<TransactedFile::Object::Handle> liveHandles;
-            for (ui32 i = 0; i < BUCKETS; ++i) {
-                ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
+            std::vector<oodb::File::Object::Handle> liveHandles;
+            for (util::ui32 i = 0; i < BUCKETS; ++i) {
+                util::ui64 raw = sharedTable[i].rawHandle.load (std::memory_order_relaxed);
                 if (raw != 0) {
                     liveHandles.emplace_back (raw);
                 }
@@ -315,22 +315,22 @@ void TortureTestObjectDepot (const std::string &dbPath) {
 
                             if (choice < 45) {
                                 // InsertOrReplace shared object across multiple B-trees concurrently
-                                TransactedFile::Object::Handle h = liveHandles[handleDist (rng)];
+                                oodb::File::Object::Handle h = liveHandles[handleDist (rng)];
                                 auto obj = depot->GetObject (h);
                                 if (obj != nullptr) {
-                                    trees[tr]->InsertOrReplace (new StringKey (kStr), obj);
+                                    trees[tr]->InsertOrReplace (new oodb::StringKey (kStr), obj);
                                 }
                             }
                             else if (choice < 80) {
                                 // Concurrent Find & read
-                                StringObject::SharedPtr found = trees[tr]->Find (StringKey (kStr));
+                                oodb::StringObject::SharedPtr found = trees[tr]->Find (oodb::StringKey (kStr));
                                 if (found != nullptr) {
                                     THEKOGANS_UTIL_ASSERT (!found->value.empty (), "Wave 4: Empty string found!\n");
                                 }
                             }
                             else {
                                 // Concurrent Remove (triggers Address::Release -> ReleaseObjectReference)
-                                trees[tr]->Remove (StringKey (kStr));
+                                trees[tr]->Remove (oodb::StringKey (kStr));
                             }
                         }
                     });
@@ -347,7 +347,7 @@ void TortureTestObjectDepot (const std::string &dbPath) {
                 depot->ReleaseObjectReference (h);
             }
 
-            // Destroy 2 of the 4 B-trees completely (exercises TransactedFileBTree::FreeObject)
+            // Destroy 2 of the 4 B-trees completely (exercises BTree::FreeObject)
             registry->RemoveValue ("torture_tree_0");
             registry->RemoveValue ("torture_tree_2");
 
@@ -355,20 +355,20 @@ void TortureTestObjectDepot (const std::string &dbPath) {
         }
 
         // Final structural & orphan verification via HeapWalker
-        TransactedFile::SharedPtr verifyFile = TransactedFile::Open (dbPath);
+        oodb::File::SharedPtr verifyFile = oodb::File::Open (dbPath);
         std::size_t heapErrors = 0;
-        TransactedFile::HeapWalker::ValidateHeap (verifyFile.Get (),
-            [&heapErrors] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &, std::size_t errorCode) -> bool {
+        oodb::File::HeapWalker::ValidateHeap (verifyFile.Get (),
+            [&heapErrors] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &, std::size_t errorCode) -> bool {
                 ++heapErrors;
-                std::cout << "HEAP ERROR: " << TransactedFile::HeapWalker::errorStrings[errorCode]
+                std::cout << "HEAP ERROR: " << oodb::File::HeapWalker::errorStrings[errorCode]
                     << " @" << block.GetOffset () << "\n";
                 return true;
             });
         THEKOGANS_UTIL_ASSERT (heapErrors == 0, "Wave 4: ValidateHeap found %zu errors!\n", heapErrors);
 
         std::size_t orphanCount = 0;
-        TransactedFile::HeapWalker::CheckForOrphans (verifyFile.Get (),
-            [&orphanCount] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &, std::size_t) -> bool {
+        oodb::File::HeapWalker::CheckForOrphans (verifyFile.Get (),
+            [&orphanCount] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &, std::size_t) -> bool {
                 ++orphanCount;
                 std::cout << "ORPHAN BLOCK @" << block.GetOffset () << " size=" << block.GetSize () << "\n";
                 return true;

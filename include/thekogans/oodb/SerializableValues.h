@@ -1,4 +1,4 @@
-// Copyright 2016 Boris Kogan (boris@thekogans.net)
+// Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
 // This file is part of libthekogans_oodb.
 //
@@ -15,21 +15,21 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
-#if !defined (__thekogans_oodb_Cloneable_h)
-#define __thekogans_oodb_Cloneable_h
+#if !defined (__thekogans_oodb_SerializableValues_h)
+#define __thekogans_oodb_SerializableValues_h
 
-#include "thekogans/util/RefCounted.h"
-#include "thekogans/oodb/Config.h"
+#include <string>
+#include <vector>
+#include "thekogans/util/SerializableValues.h"
+#include "thekogans/oodb/File.h"
 
 namespace thekogans {
-    namespace oodb {
+    namespace util {
 
-        struct _LIB_THEKOGANS_OODB_DECL Cloneable : public virtual util::RefCounted {
-            THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Cloneable)
-            virtual SharedPtr Clone () const = 0;
-        };
+        using AddressArrayValue = ArrayValue<oodb::File::Object::Address>;
+        using CloneableAddressArrayValue = CloneableArrayValue<oodb::File::Object::Address>;
 
-    } // Namespace oodb
+    } // namespace util
 } // namespace thekogans
 
-#endif // !defined (__thekogans_oodb_Cloneable_h)
+#endif // !defined (__thekogans_oodb_SerializableValues_h)

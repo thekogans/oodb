@@ -117,7 +117,7 @@ namespace thekogans {
             }
 
             // File::ObjectDepot
-            virtual File::Object::Handle AddObject (File::Object::SharedPtr object) override;
+            virtual File::Object::Handle AddObject (File::Object &object) override;
             virtual File::Object::SharedPtr GetObject (File::Object::Handle handle) override;
             virtual util::ui32 GetObjectReferences (File::Object::Handle handle) override;
             virtual void AddObjectReference (File::Object::Handle handle) override;
