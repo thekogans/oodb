@@ -107,15 +107,15 @@ int main (
             Roots::SharedPtr roots;
             IgnoreList::SharedPtr ignoreList;
             {
-                util::TransactedFile::Transaction transaction (Database::Instance ()->GetFile ());
+                oodb::File::Transaction transaction (Database::Instance ()->GetFile ());
                 roots = Database::Instance ()->GetRegistry ()->GetValue ("roots");
                 if (roots == nullptr) {
-                    roots = util::TransactedFile::Object::Create<Roots> (Database::Instance ()->GetFile (), 0);
+                    roots = oodb::File::Object::Create<Roots> (Database::Instance ()->GetFile (), 0);
                     Database::Instance ()->GetRegistry ()->InsertValue ("roots", roots);
                 }
                 ignoreList = Database::Instance ()->GetRegistry ()->GetValue ("ignore_list");
                 if (ignoreList == nullptr) {
-                    ignoreList = util::TransactedFile::Object::Create<IgnoreList> (Database::Instance ()->GetFile (), 0);
+                    ignoreList = oodb::File::Object::Create<IgnoreList> (Database::Instance ()->GetFile (), 0);
                     Database::Instance ()->GetRegistry ()->InsertValue ("ignore_list", ignoreList);
                 }
                 transaction.Commit ();
@@ -124,7 +124,7 @@ int main (
                 const std::vector<std::string> &roots_ = Options::Instance ()->roots;
                 if (!roots_.empty ()) {
                     for (std::size_t i = 0, count = roots_.size (); i < count; ++i) {
-                        util::TransactedFile::Transaction transaction (
+                        oodb::File::Transaction transaction (
                             Database::Instance ()->GetFile ());
                         roots->ScanRoot (
                             NormalizePath (util::Path (roots_[i]).MakeAbsolute ()),
@@ -139,7 +139,7 @@ int main (
             else if (Options::Instance ()->action == "enable_root") {
                 const std::vector<std::string> &roots_ = Options::Instance ()->roots;
                 if (!roots_.empty ()) {
-                    util::TransactedFile::Transaction transaction (
+                    oodb::File::Transaction transaction (
                         Database::Instance ()->GetFile ());
                     for (std::size_t i = 0, count = roots_.size (); i < count; ++i) {
                         roots->EnableRoot (
@@ -154,7 +154,7 @@ int main (
             else if (Options::Instance ()->action == "disable_root") {
                 const std::vector<std::string> &roots_ = Options::Instance ()->roots;
                 if (!roots_.empty ()) {
-                    util::TransactedFile::Transaction transaction (
+                    oodb::File::Transaction transaction (
                         Database::Instance ()->GetFile ());
                     for (std::size_t i = 0, count = roots_.size (); i < count; ++i) {
                         roots->DisableRoot (
@@ -169,7 +169,7 @@ int main (
             else if (Options::Instance ()->action == "delete_root") {
                 const std::vector<std::string> &roots_ = Options::Instance ()->roots;
                 if (!roots_.empty ()) {
-                    util::TransactedFile::Transaction transaction (
+                    oodb::File::Transaction transaction (
                         Database::Instance ()->GetFile ());
                     for (std::size_t i = 0, count = roots_.size (); i < count; ++i) {
                         roots->DeleteRoot (NormalizePath (util::Path (roots_[i]).MakeAbsolute ()));
@@ -206,7 +206,7 @@ int main (
             else if (Options::Instance ()->action == "add_ignore") {
                 const std::vector<std::string> &ignoreList_ = Options::Instance ()->ignoreList;
                 if (!ignoreList_.empty ()) {
-                    util::TransactedFile::Transaction transaction (
+                    oodb::File::Transaction transaction (
                         Database::Instance ()->GetFile ());
                     for (std::size_t i = 0, count = ignoreList_.size (); i < count; ++i) {
                         ignoreList->AddIgnore (ignoreList_[i]);
@@ -220,7 +220,7 @@ int main (
             else if (Options::Instance ()->action == "delete_ignore") {
                 const std::vector<std::string> &ignoreList_ = Options::Instance ()->ignoreList;
                 if (!ignoreList_.empty ()) {
-                    util::TransactedFile::Transaction transaction (
+                    oodb::File::Transaction transaction (
                         Database::Instance ()->GetFile ());
                     for (std::size_t i = 0, count = ignoreList_.size (); i < count; ++i) {
                         ignoreList->DeleteIgnore (ignoreList_[i]);

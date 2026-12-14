@@ -19,8 +19,8 @@
 #define __thekogans_pathfinder_IgnoreList_h
 
 #include <string>
-#include "thekogans/util/Serializable.h"
 #include "thekogans/util/SerializableValues.h"
+#include "thekogans/oodb/File.h"
 
 namespace thekogans {
     namespace pathfinder {
@@ -31,11 +31,11 @@ namespace thekogans {
         /// IgnoreList stores a list of regular expressions in the \see{Database::registry}.
         /// \see{Root} uses this list to exclude paths that match patterns in the list.
         struct IgnoreList :
-                public virtual util::TransactedFile::Object,
+                public oodb::File::Object,
                 public util::StringArrayValue {
             /// \brief
             /// IgnoreList is a \see{util::Serializable}
-            THEKOGANS_UTIL_DECLARE_SERIALIZABLE (IgnoreList)
+            THEKOGANS_OODB_DECLARE_FILE_OBJECT (IgnoreList)
 
             /// \brief
             /// Add a new pattern to the list.

@@ -1,19 +1,19 @@
 // Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
-// This file is part of libthekogans_util.
+// This file is part of libthekogans_oodb.
 //
-// libthekogans_util is free software: you can redistribute it and/or modify
+// libthekogans_oodb is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// libthekogans_util is distributed in the hope that it will be useful,
+// libthekogans_oodb is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 #include <string>
 #include <unordered_set>
@@ -21,8 +21,8 @@
 #include "thekogans/util/Path.h"
 #include "thekogans/util/StringUtils.h"
 #include "thekogans/util/Directory.h"
-#include "thekogans/util/TransactedFileBTreeKeys.h"
-#include "thekogans/util/TransactedFileObjects.h"
+#include "thekogans/oodb/BTreeKeys.h"
+#include "thekogans/oodb/Objects.h"
 #include "thekogans/pathfinder/Root.h"
 
 namespace thekogans {
@@ -53,11 +53,11 @@ namespace thekogans {
                     this));
             pathBTree->FreeBlock ();
             pathBTree =
-                util::TransactedFile::Object::Create<util::TransactedFileBTree> (
+                oodb::File::Object::Create<oodb::BTree> (
                     Database::Instance ()->GetFile (),
                     0,
-                    util::GUIDKey::GetContext (),
-                    util::StringObject::GetContext ());
+                    oodb::GUIDKey::GetContext (),
+                    oodb::StringObject::GetContext ());
             Produce (
                 std::bind (
                     &RootEvents::OnRootDeletedPathBTree,
@@ -65,11 +65,11 @@ namespace thekogans {
                     this));
             componentBTree->FreeBlock ();
             componentBTree =
-                util::TransactedFile::Object::Create<util::TransactedFileBTree> (
+                oodb::File::Object::Create<oodb::BTree> (
                     Database::Instance ()->GetFile (),
                     0,
-                    util::StringKey::GetContext (),
-                    util::GUIDArrayObject::GetContext ());
+                    oodb::StringKey::GetContext (),
+                    oodb::GUIDArrayObject::GetContext ());
             Produce (
                 std::bind (
                     &RootEvents::OnRootDeletedComponentBTree,
@@ -88,9 +88,9 @@ namespace thekogans {
                     std::vector<std::string>::const_iterator pathEnd,
                     const std::string &prefix,
                     bool ignoreCase) {
-                util::StringKey prefixKey (prefix, ignoreCase);
+                oodb::StringKey prefixKey (prefix, ignoreCase);
                 while (pathBegin != pathEnd) {
-                    if (prefixKey.PrefixCompare (util::StringKey (*pathBegin)) == 0) {
+                    if (prefixKey.PrefixCompare (oodb::StringKey (*pathBegin)) == 0) {
                         break;
                     }
                     ++pathBegin;
@@ -139,17 +139,17 @@ namespace thekogans {
             // To allow for the ignoreCase flag the database is
             // maintained without regard to case. All searches
             // must be performed caseless too.
-            util::StringKey originalPrefix (*patternBegin);
-            for (util::TransactedFileBTree::Iterator it =
-                    componentBTree->FindFirst (new util::StringKey (*patternBegin, true));
+            oodb::StringKey originalPrefix (*patternBegin);
+            for (oodb::BTree::Iterator it =
+                    componentBTree->FindFirst (new oodb::StringKey (*patternBegin, true));
                     !it.IsFinished (); ++it) {
                 // To honor the case request we filter out everything that
                 // doesn't match.
                 if (ignoreCase || originalPrefix.PrefixCompare (*it.GetKey ()) == 0) {
-                    util::GUIDArrayObject::SharedPtr componentValue = it.GetValue ();
+                    oodb::GUIDArrayObject::SharedPtr componentValue = it.GetValue ();
                     for (std::size_t i = 0,
                              count = componentValue->value.size (); i < count; ++i) {
-                        util::StringObject::SharedPtr value = pathBTree->Find (util::GUIDKey (componentValue->value[i]));
+                        oodb::StringObject::SharedPtr value = pathBTree->Find (oodb::GUIDKey (componentValue->value[i]));
                         if (value != nullptr) {
                             std::string path = value->value;
                             std::vector<std::string> pathComponents;
@@ -195,10 +195,10 @@ namespace thekogans {
         void Root::Scan (
                 const std::string &path,
                 IgnoreList::SharedPtr ignoreList) {
-            util::GUIDKey::SharedPtr pathKey (
-                new util::GUIDKey (util::GUID::FromBuffer (path.data (), path.size ())));
-            util::StringObject::SharedPtr pathValue =
-                util::TransactedFile::Object::Create<util::StringObject> (pathBTree->GetFile (), 0, path);
+            oodb::GUIDKey::SharedPtr pathKey (
+                new oodb::GUIDKey (util::GUID::FromBuffer (path.data (), path.size ())));
+            oodb::StringObject::SharedPtr pathValue =
+                oodb::File::Object::Create<oodb::StringObject> (pathBTree->GetFile (), 0, path);
             if (pathBTree->Insert (pathKey, pathValue)) {
                 Produce (
                     std::bind (
@@ -214,14 +214,14 @@ namespace thekogans {
                 ++it;
             #endif // defined (TOOLCHAIN_OS_Windows)
                 for (; it != components.end (); ++it) {
-                    util::StringKey::SharedPtr componentKey (new util::StringKey (*it, true));
-                    util::GUIDArrayObject::SharedPtr componentValue = componentBTree->Find (*componentKey);
+                    oodb::StringKey::SharedPtr componentKey (new oodb::StringKey (*it, true));
+                    oodb::GUIDArrayObject::SharedPtr componentValue = componentBTree->Find (*componentKey);
                     if (componentValue != nullptr) {
                         componentValue->AddValue (pathKey->key);
                     }
                     else {
-                        util::GUIDArrayObject::SharedPtr componentValue =
-                            util::TransactedFile::Object::Create<util::GUIDArrayObject> (
+                        oodb::GUIDArrayObject::SharedPtr componentValue =
+                            oodb::File::Object::Create<oodb::GUIDArrayObject> (
                                 componentBTree->GetFile (), 0, std::vector<util::GUID>{pathKey->key});
                         componentBTree->Insert (componentKey, componentValue);
                     }
@@ -261,8 +261,8 @@ namespace thekogans {
                 util::Serializer &serializer,
                 Root::SharedPtr &root) {
             std::string path;
-            util::TransactedFile::OffsetType pathBTreeOffset;
-            util::TransactedFile::OffsetType componentBTreeOffset;
+            oodb::File::OffsetType pathBTreeOffset;
+            oodb::File::OffsetType componentBTreeOffset;
             bool active;
             serializer >> path >> pathBTreeOffset >> componentBTreeOffset >> active;
             root.Reset (new Root (path, pathBTreeOffset, componentBTreeOffset, active));

@@ -28,19 +28,12 @@ namespace thekogans {
     namespace util {
 
         THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (
-            thekogans::util::ArrayValue<thekogans::pathfinder::Root::SharedPtr>,
-            1,
-            0,
-            util::Serializable::TYPE)
+            thekogans::util::ArrayValue<thekogans::pathfinder::Root::SharedPtr>, 1, 0)
 
     }
     namespace pathfinder {
 
-        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (
-            thekogans::pathfinder::Roots,
-            1,
-            0,
-            util::TransactedFile::Object::TYPE)
+        THEKOGANS_OODB_IMPLEMENT_FILE_OBJECT (thekogans::pathfinder::Roots, 1, 0)
 
         void Roots::ScanRoot (
                 const std::string &path,

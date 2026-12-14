@@ -5,14 +5,14 @@
 #include <thread>
 #include <random>
 #include <thekogans/util/Path.h>
-#include <thekogans/util/TransactedFile.h>
-#include <thekogans/util/TransactedFileTypeDictionary.h>
-#include <thekogans/util/TransactedFileBTreeAllocator.h>
-#include <thekogans/util/TransactedFileBTreeRegistry.h>
-#include <thekogans/util/TransactedFileSlabObjectDepot.h>
-#include <thekogans/util/TransactedFileObjects.h>
+#include <thekogans/oodb/File.h>
+#include <thekogans/oodb/TypeDictionary.h>
+#include <thekogans/oodb/BTreeAllocator.h>
+#include <thekogans/oodb/BTreeRegistry.h>
+#include <thekogans/oodb/SlabObjectDepot.h>
+#include <thekogans/oodb/Objects.h>
 
-using namespace thekogans::util;
+using namespace thekogans;
 
 /*
 ================================================================================
@@ -120,14 +120,14 @@ PHASE 4: FREE-LIST B-TREE MULTI-LEVEL CHURN & FULL ARENA COLLAPSE
 
 namespace {
     auto verifyHeap = [] (
-            TransactedFile *file,
+            oodb::File *file,
             const char *stepName) {
-        TransactedFile::HeapWalker::ValidateHeap (file,
-            [&] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
+        oodb::File::HeapWalker::ValidateHeap (file,
+            [&] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &info, std::size_t errorCode) -> bool {
                 THEKOGANS_UTIL_ASSERT (false,
                     "[%s] %s @%llu (size=%llu, %s)",
                     stepName,
-                    TransactedFile::HeapWalker::errorStrings[errorCode],
+                    oodb::File::HeapWalker::errorStrings[errorCode],
                     block.GetOffset (),
                     block.GetSize (),
                     block.IsFree () ? "free" : "allocated");
@@ -136,10 +136,10 @@ namespace {
     };
 
     auto dumpStats = [] (
-            TransactedFile *file,
+            oodb::File *file,
             const char *stepName) {
-        TransactedFile::HeapWalker::Stats stats;
-        TransactedFile::HeapWalker::GetStats (file, stats);
+        oodb::File::HeapWalker::Stats stats;
+        oodb::File::HeapWalker::GetStats (file, stats);
         std::cout <<
             "[" << stepName << "] PageSize: " << file->GetPageSize () << "\n" <<
             "  arenaSize = " << stats.arenaSize << "\n" <<
@@ -164,7 +164,7 @@ namespace {
             "    [>16384] = {" << stats.freeSizeHistogram[5].first << ", " << stats.freeSizeHistogram[5].second << "}\n";
     };
 
-    auto formatItem = [] (ToStringConvertible::SharedPtr item) -> std::string {
+    auto formatItem = [] (util::ToStringConvertible::SharedPtr item) -> std::string {
         if (item != nullptr) {
             return item->ToString ();
         }
@@ -174,41 +174,41 @@ namespace {
 
 void RunAllocatorTest (const std::string &dbPath) {
     {
-        const char *stepName = "Phase 0 - TransactedFile::Create";
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian,
+        const char *stepName = "Phase 0 - oodb::File::Create";
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian,
             dbPath,
             true,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry,
-            new TransactedFileSlabObjectDepot,
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry,
+            new oodb::SlabObjectDepot,
             true);
         verifyHeap (file.Get (), stepName);
         dumpStats (file.Get (), stepName);
     }
     {
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::Allocator *allocator = file->GetAllocator ();
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::Allocator *allocator = file->GetAllocator ();
         const std::size_t pageSize = file->GetPageSize ();
         const std::size_t pageMask = file->GetPageMask ();
-        const std::size_t overhead = TransactedFile::Block::SIZE;
+        const std::size_t overhead = oodb::File::Block::SIZE;
         {
             const char *stepName = "Phase 1.1 - Minimum Clamping";
-            TransactedFile::Transaction transaction (file.Get ());
-            TransactedFile::AddressType offset_0 = allocator->Alloc (0);
+            oodb::File::Transaction transaction (file.Get ());
+            oodb::File::OffsetType offset_0 = allocator->Alloc (0);
             THEKOGANS_UTIL_ASSERT (offset_0 == 0, "offset_0");
-            TransactedFile::AddressType offset_1 = allocator->Alloc (1);
+            oodb::File::OffsetType offset_1 = allocator->Alloc (1);
             THEKOGANS_UTIL_ASSERT (
-                offset_1 != 0 && TransactedFile::Block::GetSize (file.Get (), offset_1) >= TransactedFile::MIN_USER_DATA_SIZE,
+                offset_1 != 0 && oodb::File::Block::GetSize (file.Get (), offset_1) >= oodb::File::MIN_USER_DATA_SIZE,
                 "offset_1");
-            TransactedFile::AddressType offset_min_minus_1 = allocator->Alloc (TransactedFile::MIN_USER_DATA_SIZE - 1);
+            oodb::File::OffsetType offset_min_minus_1 = allocator->Alloc (oodb::File::MIN_USER_DATA_SIZE - 1);
             THEKOGANS_UTIL_ASSERT (
-                offset_min_minus_1 != 0 && TransactedFile::Block::GetSize (file.Get (), offset_min_minus_1) >= TransactedFile::MIN_USER_DATA_SIZE,
+                offset_min_minus_1 != 0 && oodb::File::Block::GetSize (file.Get (), offset_min_minus_1) >= oodb::File::MIN_USER_DATA_SIZE,
                 "offset_min_minus_1");
-            TransactedFile::AddressType offset_min = allocator->Alloc (TransactedFile::MIN_USER_DATA_SIZE);
+            oodb::File::OffsetType offset_min = allocator->Alloc (oodb::File::MIN_USER_DATA_SIZE);
             THEKOGANS_UTIL_ASSERT (
-                offset_min != 0 && TransactedFile::Block::GetSize (file.Get (), offset_min) >= TransactedFile::MIN_USER_DATA_SIZE,
+                offset_min != 0 && oodb::File::Block::GetSize (file.Get (), offset_min) >= oodb::File::MIN_USER_DATA_SIZE,
                 "offset_min");
             allocator->Free (offset_0);
             allocator->Free (offset_1);
@@ -220,11 +220,11 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 1.1.1 - Allocate every free block.";
-            TransactedFile::Transaction transaction (file.Get ());
-            std::vector<std::pair<TransactedFile::AddressType, TransactedFile::SizeType>> freeList;
+            oodb::File::Transaction transaction (file.Get ());
+            std::vector<std::pair<oodb::File::OffsetType, oodb::File::SizeType>> freeList;
             while (allocator->GetFreeList (freeList) > 0) {
                 for (const auto &[offset, size] : freeList) {
-                    TransactedFile::AddressType offset_free = allocator->Alloc (size);
+                    oodb::File::OffsetType offset_free = allocator->Alloc (size);
                     THEKOGANS_UTIL_ASSERT (offset_free != 0 && offset_free == offset, "offset_free");
                 }
                 freeList.clear ();
@@ -235,12 +235,12 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 1.1.2 - Allocate page filling block.";
-            TransactedFile::Transaction transaction (file.Get ());
-            TransactedFile::SizeType remainder = pageSize - (file->GetSizeEx () & pageMask);
-            if (remainder < TransactedFile::MIN_BLOCK_SIZE) {
+            oodb::File::Transaction transaction (file.Get ());
+            oodb::File::SizeType remainder = pageSize - (file->GetSizeEx () & pageMask);
+            if (remainder < oodb::File::MIN_BLOCK_SIZE) {
                 remainder += pageSize;
             }
-            TransactedFile::AddressType offset_remainder = allocator->Alloc (remainder - TransactedFile::Block::SIZE);
+            oodb::File::OffsetType offset_remainder = allocator->Alloc (remainder - oodb::File::Block::SIZE);
             THEKOGANS_UTIL_ASSERT (offset_remainder != 0, "offset_remainder");
             transaction.Commit ();
             verifyHeap (file.Get (), stepName);
@@ -248,26 +248,26 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 1.2 - Exact Page Boundary & Spacer Insertion.";
-            TransactedFile::Transaction transaction (file.Get ());
-            TransactedFile::AddressType offset_absorb = allocator->Alloc (pageSize - TransactedFile::Block::SIZE - 8);
+            oodb::File::Transaction transaction (file.Get ());
+            oodb::File::OffsetType offset_absorb = allocator->Alloc (pageSize - oodb::File::Block::SIZE - 8);
             THEKOGANS_UTIL_ASSERT (
-                offset_absorb != 0 && TransactedFile::Block::GetSize (file.Get (), offset_absorb) == pageSize - TransactedFile::Block::SIZE,
+                offset_absorb != 0 && oodb::File::Block::GetSize (file.Get (), offset_absorb) == pageSize - oodb::File::Block::SIZE,
                 "offset_absorb");
-            TransactedFile::AddressType offset_aligned = allocator->Alloc (64);
+            oodb::File::OffsetType offset_aligned = allocator->Alloc (64);
             THEKOGANS_UTIL_ASSERT (
-                offset_aligned != 0 && (offset_aligned & pageMask) == TransactedFile::Block::HEADER_SIZE,
+                offset_aligned != 0 && (offset_aligned & pageMask) == oodb::File::Block::HEADER_SIZE,
                 "offset_aligned");
-            TransactedFile::SizeType remainder = pageSize - (file->GetSizeEx () & pageMask);
-            TransactedFile::AddressType offset_remainder = allocator->Alloc (remainder - overhead - TransactedFile::MIN_BLOCK_SIZE - 16);
+            oodb::File::SizeType remainder = pageSize - (file->GetSizeEx () & pageMask);
+            oodb::File::OffsetType offset_remainder = allocator->Alloc (remainder - overhead - oodb::File::MIN_BLOCK_SIZE - 16);
             THEKOGANS_UTIL_ASSERT (
                 offset_remainder != 0 &&
                 offset_remainder == offset_aligned +
-                TransactedFile::Block::GetSize (file.Get (), offset_aligned) +
-                TransactedFile::Block::SIZE,
+                oodb::File::Block::GetSize (file.Get (), offset_aligned) +
+                oodb::File::Block::SIZE,
                 "offset_remainder");
-            TransactedFile::AddressType offset_aligned2 = allocator->Alloc (128);
+            oodb::File::OffsetType offset_aligned2 = allocator->Alloc (128);
             THEKOGANS_UTIL_ASSERT (
-                offset_aligned2 != 0 && (offset_aligned2 & pageMask) == TransactedFile::Block::HEADER_SIZE,
+                offset_aligned2 != 0 && (offset_aligned2 & pageMask) == oodb::File::Block::HEADER_SIZE,
                 "offset_aligned2");
             allocator->Free (offset_absorb);
             allocator->Free (offset_aligned);
@@ -277,25 +277,25 @@ void RunAllocatorTest (const std::string &dbPath) {
             verifyHeap (file.Get (), stepName);
             dumpStats (file.Get (), stepName);
         }
-        TransactedFile::AddressType offset_page_size;
-        TransactedFile::AddressType offset_page_size_plus_1;
-        TransactedFile::AddressType offset_page_size_times_4_plus_33;
+        oodb::File::OffsetType offset_page_size;
+        oodb::File::OffsetType offset_page_size_plus_1;
+        oodb::File::OffsetType offset_page_size_times_4_plus_33;
         {
             const char *stepName = "Phase 1.3.1 - Multi-Page Straddles.";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             {
                 offset_page_size = allocator->Alloc (pageSize - overhead);
                 THEKOGANS_UTIL_ASSERT (
-                    offset_page_size != 0 && (offset_page_size & pageMask) == TransactedFile::Block::HEADER_SIZE,
+                    offset_page_size != 0 && (offset_page_size & pageMask) == oodb::File::Block::HEADER_SIZE,
                     "offset_page_size");
-                TransactedFile::Block block (file.Get (), offset_page_size);
+                oodb::File::Block block (file.Get (), offset_page_size);
                 block.Read ();
                 THEKOGANS_UTIL_ASSERT (
                     !block.IsStraddlingPage (),
                     "!block.IsStraddlingPage ()");
-                TransactedFile::Range range (file.Get (), offset_page_size, block.GetSize (), false);
+                oodb::File::Range range (file.Get (), offset_page_size, block.GetSize (), false);
                 range.Seek (
-                    SecureZeroMemory (range.GetDataPtr (), range.GetDataAvailable (), '1'),
+                    util::SecureZeroMemory (range.GetDataPtr (), range.GetDataAvailable (), '1'),
                     SEEK_CUR);
             }
             {
@@ -303,14 +303,14 @@ void RunAllocatorTest (const std::string &dbPath) {
                 THEKOGANS_UTIL_ASSERT (
                     offset_page_size_plus_1 != 0,
                     "offset_page_size_plus_1");
-                TransactedFile::Block block (file.Get (), offset_page_size_plus_1);
+                oodb::File::Block block (file.Get (), offset_page_size_plus_1);
                 block.Read ();
                 THEKOGANS_UTIL_ASSERT (
                     block.IsStraddlingPage (),
                     "block.IsStraddlingPage ()");
-                TransactedFile::Range range (file.Get (), offset_page_size_plus_1, block.GetSize (), false);
+                oodb::File::Range range (file.Get (), offset_page_size_plus_1, block.GetSize (), false);
                 range.Seek (
-                    SecureZeroMemory (range.GetDataPtr (), range.GetDataAvailable (), '2'),
+                    util::SecureZeroMemory (range.GetDataPtr (), range.GetDataAvailable (), '2'),
                     SEEK_CUR);
             }
             {
@@ -318,14 +318,14 @@ void RunAllocatorTest (const std::string &dbPath) {
                 THEKOGANS_UTIL_ASSERT (
                     offset_page_size_times_4_plus_33 != 0,
                     "offset_page_size_times_4_plus_33");
-                TransactedFile::Block block (file.Get (), offset_page_size_times_4_plus_33);
+                oodb::File::Block block (file.Get (), offset_page_size_times_4_plus_33);
                 block.Read ();
                 THEKOGANS_UTIL_ASSERT (
                     block.IsStraddlingPage (),
                     "block.IsStraddlingPage ()");
-                TransactedFile::Range range (file.Get (), offset_page_size_times_4_plus_33, block.GetSize (), false);
+                oodb::File::Range range (file.Get (), offset_page_size_times_4_plus_33, block.GetSize (), false);
                 range.Seek (
-                    SecureZeroMemory (range.GetDataPtr (), range.GetDataAvailable (), '3'),
+                    util::SecureZeroMemory (range.GetDataPtr (), range.GetDataAvailable (), '3'),
                     SEEK_CUR);
             }
             transaction.Commit ();
@@ -334,7 +334,7 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 1.3.2 - Multi-Page Straddles.";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             allocator->Free (offset_page_size_times_4_plus_33);
             allocator->Free (offset_page_size_plus_1);
             allocator->Free (offset_page_size);
@@ -344,17 +344,17 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
     }
     {
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::Allocator *allocator = file->GetAllocator ();
-        TransactedFile::AddressType offset_a0;
-        TransactedFile::AddressType offset_a2;
-        TransactedFile::AddressType offset_a3;
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::Allocator *allocator = file->GetAllocator ();
+        oodb::File::OffsetType offset_a0;
+        oodb::File::OffsetType offset_a2;
+        oodb::File::OffsetType offset_a3;
         {
             const char *stepName = "Phase 2.1 - Isolated Free";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             offset_a0 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_a0 != 0, "offset_a0");
-            TransactedFile::AddressType offset_a1 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_a1 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_a1 != 0, "offset_a1");
             offset_a2 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_a2 != 0, "offset_a2");
@@ -367,7 +367,7 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 2.1.1 - Isolated Free Cleanup";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             allocator->Free (offset_a2);
             allocator->Free (offset_a3);
             allocator->Free (offset_a0);
@@ -375,16 +375,16 @@ void RunAllocatorTest (const std::string &dbPath) {
             verifyHeap (file.Get (), stepName);
             dumpStats (file.Get (), stepName);
         }
-        TransactedFile::AddressType offset_b0;
-        TransactedFile::AddressType offset_b3;
+        oodb::File::OffsetType offset_b0;
+        oodb::File::OffsetType offset_b3;
         {
             const char *stepName = "Phase 2.2 - Forward Coalesce";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             offset_b0 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_b0 != 0, "offset_b0");
-            TransactedFile::AddressType offset_b1 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_b1 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_b1 != 0, "offset_b1");
-            TransactedFile::AddressType offset_b2 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_b2 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_b2 != 0, "offset_b2");
             offset_b3 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_b3 != 0, "offset_b3");
@@ -394,10 +394,10 @@ void RunAllocatorTest (const std::string &dbPath) {
             verifyHeap (file.Get (), stepName);
             dumpStats (file.Get (), stepName);
         }
-        TransactedFile::AddressType offset_b4;
+        oodb::File::OffsetType offset_b4;
         {
             const char *stepName = "Phase 2.3 - Backward Coalesce";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             offset_b4 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_b4 != 0, "offset_b4");
             allocator->Free (offset_b3);
@@ -407,25 +407,25 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 2.3.1 - Backward Coalesce Cleanup";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             allocator->Free (offset_b0);
             allocator->Free (offset_b4);
             transaction.Commit ();
             verifyHeap (file.Get (), stepName);
             dumpStats (file.Get (), stepName);
         }
-        TransactedFile::AddressType offset_c0;
-        TransactedFile::AddressType offset_c4;
+        oodb::File::OffsetType offset_c0;
+        oodb::File::OffsetType offset_c4;
         {
             const char *stepName = "Phase 2.4 - Double-Sided Coalesce";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             offset_c0 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_c0 != 0, "offset_c0");
-            TransactedFile::AddressType offset_c1 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_c1 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_c1 != 0, "offset_c1");
-            TransactedFile::AddressType offset_c2 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_c2 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_c2 != 0, "offset_c2");
-            TransactedFile::AddressType offset_c3 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_c3 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_c3 != 0, "offset_c3");
             offset_c4 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_c4 != 0, "offset_c4");
@@ -438,7 +438,7 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 2.4.1 - Double-Sided Coalesce Cleanup";
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             allocator->Free (offset_c0);
             allocator->Free (offset_c4);
             transaction.Commit ();
@@ -447,12 +447,12 @@ void RunAllocatorTest (const std::string &dbPath) {
         }
         {
             const char *stepName = "Phase 2.5 - Tail Collapse & file->Shrink()";
-            TransactedFile::Transaction transaction (file.Get ());
-            TransactedFile::AddressType offset_t0 = allocator->Alloc (256);
+            oodb::File::Transaction transaction (file.Get ());
+            oodb::File::OffsetType offset_t0 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_t0 != 0, "offset_t0");
-            TransactedFile::AddressType offset_t1 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_t1 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_t1 != 0, "offset_t1");
-            TransactedFile::AddressType offset_t2 = allocator->Alloc (256);
+            oodb::File::OffsetType offset_t2 = allocator->Alloc (256);
             THEKOGANS_UTIL_ASSERT (offset_t2 != 0, "offset_t2");
             allocator->Free (offset_t1);
             allocator->Free (offset_t2);
@@ -523,11 +523,11 @@ void RunAllocatorTest (const std::string &dbPath) {
     // =========================================================================
     {
         const char *stepName = "Phase 3";
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
     }
     {
         const char *stepName = "Phase 4";
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
     }
 }
 
@@ -538,14 +538,14 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
 
     // 1. Single-threaded database creation
     {
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian,
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian,
             dbPath,
             true,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry (true, 64),
-            new TransactedFileSlabObjectDepot,
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry (true, 64),
+            new oodb::SlabObjectDepot,
             true);
     }
 
@@ -554,10 +554,10 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
     std::map<std::string, std::string> cycleState;
 
     for (std::size_t cycle = 0; cycle < NUM_CYCLES; ++cycle) {
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::Registry *registry = file->GetRegistry ();
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::Registry *registry = file->GetRegistry ();
 
-        TransactedFile::Transaction transaction (file.Get ());
+        oodb::File::Transaction transaction (file.Get ());
 
         std::vector<std::thread> workers;
         std::atomic<bool> startFlag{false};
@@ -580,7 +580,7 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
                     if (action < 5) {
                         // Insert / Overwrite
                         std::string payload (32 + (rng () % 512), static_cast<char> ('A' + (t % 26)));
-                        auto obj = TransactedFile::Object::Create<StringObject> (file.Get (), 0, payload);
+                        auto obj = oodb::File::Object::Create<oodb::StringObject> (file.Get (), 0, payload);
                         std::lock_guard<std::mutex> lock (oracleMutex);
                         if (registry->InsertValue (key, obj)) {
                             cycleState[key] = payload;
@@ -615,16 +615,16 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
     }
 
     // Cold reopen & full verification against expectedState
-    TransactedFile::SharedPtr verifyFile = TransactedFile::Open (dbPath);
-    // TransactedFile::Registry *registry = verifyFile->GetRegistry ();
-    // for (TransactedFileBTree::Iterator it = registry->FindFirst (); !it.IsFinished (); it.Next ()) {
-    //     TransactedFileBTree::Key::SharedPtr key = it.GetKey ();
+    oodb::File::SharedPtr verifyFile = oodb::File::Open (dbPath);
+    // oodb::File::Registry *registry = verifyFile->GetRegistry ();
+    // for (oodb::FileBTree::Iterator it = registry->FindFirst (); !it.IsFinished (); it.Next ()) {
+    //     oodb::FileBTree::Key::SharedPtr key = it.GetKey ();
     //     Serializable::SharedPtr value = it.GetValue ();
     //     std::cout << "Key: " << formatItem (key) << ", Value: " << formatItem (value) << "\n";
     // }
-    TransactedFile::HeapWalker::ValidateHeap (verifyFile.Get (),
-        [] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
-            std::cout << TransactedFile::HeapWalker::errorStrings[errorCode] << " @" <<
+    oodb::File::HeapWalker::ValidateHeap (verifyFile.Get (),
+        [] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &info, std::size_t errorCode) -> bool {
+            std::cout << oodb::File::HeapWalker::errorStrings[errorCode] << " @" <<
                 block.GetOffset () << ", " << block.GetSize () << ", " << (block.IsFree () ? "free" : "allocated") << "\n";
             return true;
         });
@@ -632,10 +632,10 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
         std::size_t count{0};
         std::size_t size{0};
     };
-    HashedStringMapType<OrphanInfo> orphansMap;
-    TransactedFile::HeapWalker::CheckForOrphans (verifyFile.Get (),
-        [&orphansMap] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
-            TransactedFile::ObjectRange orphanRange (block.GetFile (), block.GetOffset ());
+    util::HashedStringMapType<OrphanInfo> orphansMap;
+    oodb::File::HeapWalker::CheckForOrphans (verifyFile.Get (),
+        [&orphansMap] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &info, std::size_t errorCode) -> bool {
+            oodb::File::ObjectRange orphanRange (block.GetFile (), block.GetOffset ());
             OrphanInfo &orphanInfo = orphansMap[orphanRange.context.type];
             ++orphanInfo.count;
             orphanInfo.size += block.GetSize ();
@@ -652,7 +652,7 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
     std::cout << "done\n";
 }
 
-void RunTransactedFileTortureTest (const std::string &dbPath) {
+void RunFileTortureTest (const std::string &dbPath) {
     static constexpr std::size_t NUM_THREADS = 64;
     static constexpr std::size_t OPS_PER_THREAD = 2000;
     static constexpr std::size_t NUM_CYCLES = 16;
@@ -660,14 +660,14 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
 
     // 1. Single-threaded database initialization
     {
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian,
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian,
             dbPath,
             false,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry,
-            new TransactedFileSlabObjectDepot,
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry,
+            new oodb::SlabObjectDepot,
             true);
     }
 
@@ -675,26 +675,26 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
     std::vector<std::map<std::string, std::string>> threadOracles (NUM_THREADS);
 
     for (std::size_t cycle = 0; cycle < NUM_CYCLES; ++cycle) {
-        TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFile::Registry *registry = file->GetRegistry ();
+        oodb::File::SharedPtr file = oodb::File::Open (dbPath);
+        oodb::File::Registry *registry = file->GetRegistry ();
 
         // Snapshot oracle before transaction in case this cycle aborts
         auto preCycleOracles = threadOracles;
 
         {
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
 
             // Ensure two B-trees exist for cross-tree Cloneable isolation testing
-            TransactedFileBTree::SharedPtr treeA = registry->GetValue ("treeA");
+            oodb::BTree::SharedPtr treeA = registry->GetValue ("treeA");
             if (treeA == nullptr) {
-                treeA = TransactedFile::Object::Create<TransactedFileBTree> (
-                    file.Get (), 0, StringKey::GetContext (), SerializableHeader (), false);
+                treeA = oodb::File::Object::Create<oodb::BTree> (
+                    file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), false);
                 registry->InsertValue ("treeA", treeA);
             }
-            TransactedFileBTree::SharedPtr treeB = registry->GetValue ("treeB");
+            oodb::BTree::SharedPtr treeB = registry->GetValue ("treeB");
             if (treeB == nullptr) {
-                treeB = TransactedFile::Object::Create<TransactedFileBTree> (
-                    file.Get (), 0, StringKey::GetContext (), SerializableHeader (), false);
+                treeB = oodb::File::Object::Create<oodb::BTree> (
+                    file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), false);
                 registry->InsertValue ("treeB", treeB);
             }
 
@@ -709,8 +709,8 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
                     auto &localOracle = threadOracles[t];
 
                     // Reusable external key & clonable value to test copy-on-insert isolation
-                    StringKey::SharedPtr reusableKey = new StringKey ();
-                    CloneableStringValue::SharedPtr reusableVal = new CloneableStringValue ();
+                    oodb::StringKey::SharedPtr reusableKey = new oodb::StringKey ();
+                    util::CloneableStringValue::SharedPtr reusableVal = new util::CloneableStringValue ();
 
                     for (std::size_t op = 0; op < OPS_PER_THREAD; ++op) {
                         std::size_t keyNum = rng () % 500;
@@ -739,8 +739,8 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
                             // Zero-copy move insert with non-clonable StringValue into treeA
                             std::string moveKeyStr = keyStr + "_mv";
                             std::string payload = "move_" + std::to_string (op);
-                            StringKey::SharedPtr k = new StringKey (moveKeyStr);
-                            StringValue::SharedPtr v = new StringValue (payload);
+                            oodb::StringKey::SharedPtr k = new oodb::StringKey (moveKeyStr);
+                            util::StringValue::SharedPtr v = new util::StringValue (payload);
                             treeA->Remove (*k);
                             if (treeA->Insert (k, v)) {
                                 // Note: v was moved into treeA (not cloned), so we do NOT mutate v here
@@ -751,9 +751,9 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
                             // Cross-thread concurrent read across ANY thread's key space
                             std::size_t targetThread = rng () % NUM_THREADS;
                             std::size_t targetKey = rng () % 500;
-                            StringKey::SharedPtr probe = new StringKey (
+                            oodb::StringKey::SharedPtr probe = new oodb::StringKey (
                                 "t" + std::to_string (targetThread) + "_k" + std::to_string (targetKey));
-                            StringValue::SharedPtr val = treeA->Find (*probe);
+                            util::StringValue::SharedPtr val = treeA->Find (*probe);
                             if (val != nullptr) {
                                 THEKOGANS_UTIL_ASSERT (
                                     val != nullptr && val->value != "POISONED_VALUE",
@@ -792,10 +792,10 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
     }
 
     // 2. Cold reopen and verify 100% of treeA and treeB against ground-truth oracles
-    TransactedFile::SharedPtr verifyFile = TransactedFile::Open (dbPath);
-    TransactedFile::HeapWalker::ValidateHeap (verifyFile.Get (),
-        [] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
-            std::cout << TransactedFile::HeapWalker::errorStrings[errorCode] << " @" <<
+    oodb::File::SharedPtr verifyFile = oodb::File::Open (dbPath);
+    oodb::File::HeapWalker::ValidateHeap (verifyFile.Get (),
+        [] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &info, std::size_t errorCode) -> bool {
+            std::cout << oodb::File::HeapWalker::errorStrings[errorCode] << " @" <<
                 block.GetOffset () << ", " << block.GetSize () << ", " << (block.IsFree () ? "free" : "allocated") << "\n";
             return true;
         });
@@ -803,10 +803,10 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
         std::size_t count{0};
         std::size_t size{0};
     };
-    HashedStringMapType<OrphanInfo> orphansMap;
-    TransactedFile::HeapWalker::CheckForOrphans (verifyFile.Get (),
-        [&orphansMap] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
-            TransactedFile::ObjectRange orphanRange (block.GetFile (), block.GetOffset ());
+    util::HashedStringMapType<OrphanInfo> orphansMap;
+    oodb::File::HeapWalker::CheckForOrphans (verifyFile.Get (),
+        [&orphansMap] (const oodb::File::Block &block, const oodb::File::Object::BlockInfo &info, std::size_t errorCode) -> bool {
+            oodb::File::ObjectRange orphanRange (block.GetFile (), block.GetOffset ());
             OrphanInfo &orphanInfo = orphansMap[orphanRange.context.type];
             ++orphanInfo.count;
             orphanInfo.size += block.GetSize ();
@@ -816,20 +816,20 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
         std::cout << key.c_str () << " count: " << orphanInfo.count << " size: " << orphanInfo.size << "\n";
     }
 
-    TransactedFile::Registry *verifyReg = verifyFile->GetRegistry ();
-    TransactedFileBTree::SharedPtr verifyTreeA = verifyReg->GetValue ("treeA");
-    TransactedFileBTree::SharedPtr verifyTreeB = verifyReg->GetValue ("treeB");
+    oodb::File::Registry *verifyReg = verifyFile->GetRegistry ();
+    oodb::BTree::SharedPtr verifyTreeA = verifyReg->GetValue ("treeA");
+    oodb::BTree::SharedPtr verifyTreeB = verifyReg->GetValue ("treeB");
 
     for (std::size_t t = 0; t < NUM_THREADS; ++t) {
         for (const auto &[k, expectedVal] : threadOracles[t]) {
-            StringKey::SharedPtr key = new StringKey (k);
-            StringValue::SharedPtr valA = verifyTreeA->Find (*key);
+            oodb::StringKey::SharedPtr key = new oodb::StringKey (k);
+            util::StringValue::SharedPtr valA = verifyTreeA->Find (*key);
             THEKOGANS_UTIL_ASSERT (valA != nullptr, "Missing key in treeA!");
             THEKOGANS_UTIL_ASSERT (valA != nullptr && valA->value == expectedVal, "Value mismatch in treeA!");
 
             // Keys without "_mv" suffix must also exist identically in treeB
             if (k.find ("_mv") == std::string::npos) {
-                StringValue::SharedPtr valB = verifyTreeB->Find (*key);
+                util::StringValue::SharedPtr valB = verifyTreeB->Find (*key);
                 THEKOGANS_UTIL_ASSERT (valB != nullptr, "Missing key in treeB!");
                 THEKOGANS_UTIL_ASSERT (valB != nullptr && valB->value == expectedVal, "Value mismatch in treeB!");
             }
@@ -838,24 +838,24 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
     std::cout << "done\n";
 }
 
-void TestTransactedFileBTreeIterators (const std::string &dbPath) {
-    TransactedFile::SharedPtr file = TransactedFile::Create (
-        HostEndian,
+void TestBTreeIterators (const std::string &dbPath) {
+    oodb::File::SharedPtr file = oodb::File::Create (
+        util::HostEndian,
         dbPath,
         false,
-        new TransactedFileTypeDictionary,
-        new TransactedFileBTreeAllocator,
-        new TransactedFileBTreeRegistry,
-        new TransactedFileSlabObjectDepot,
+        new oodb::TypeDictionary,
+        new oodb::BTreeAllocator,
+        new oodb::BTreeRegistry,
+        new oodb::SlabObjectDepot,
         true);
 
     std::vector<std::string> expected;
-    TransactedFile::Transaction transaction (file.Get ());
+    oodb::File::Transaction transaction (file.Get ());
     // Use a small entriesPerNode (e.g., 4) so ~60 keys force a 3-4 level B-tree
     // with internal separator keys, partial leaf fills, and multi-level parent stacks.
-    TransactedFileBTree::SharedPtr btree =
-        TransactedFile::Object::Create<TransactedFileBTree> (
-            file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
+    oodb::BTree::SharedPtr btree =
+        oodb::File::Object::Create<oodb::BTree> (
+            file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
     // Insert keys across prefixes: "a_00".."a_19", "b_00".."b_19", "d_00".."d_19"
     // Intentionally omit "c_*" to test missing-key LowerBound / UpperBound!
     for (const char *prefix : {"a_", "b_", "d_"}) {
@@ -864,8 +864,8 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
             std::snprintf (buf, sizeof (buf), "%s%02d", prefix, i);
             expected.emplace_back (buf);
             btree->Insert (
-                new StringKey (buf),
-                new CloneableStringValue (std::string ("val_") + buf));
+                new oodb::StringKey (buf),
+                new util::CloneableStringValue (std::string ("val_") + buf));
         }
     }
     transaction.Commit ();
@@ -873,7 +873,7 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // 1. Full forward scan: [Begin(), End())
     {
         std::vector<std::string> actual;
-        for (TransactedFileBTree::Iterator it = btree->Begin (), end = btree->End ();
+        for (oodb::BTree::Iterator it = btree->Begin (), end = btree->End ();
                 it != end; ++it) {
             actual.push_back (it.GetKey ()->ToString ());
         }
@@ -883,7 +883,7 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // 2. Full reverse scan: [RBegin(), End())
     {
         std::vector<std::string> actual;
-        for (TransactedFileBTree::Iterator it = btree->RBegin (), end = btree->End ();
+        for (oodb::BTree::Iterator it = btree->RBegin (), end = btree->End ();
                 it != end; --it) {
             actual.push_back (it.GetKey ()->ToString ());
         }
@@ -894,14 +894,14 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // 3. Single-prefix forward & reverse scans: FindFirst("b_") / FindLast("b_")
     {
         std::vector<std::string> actualFwd;
-        for (TransactedFileBTree::Iterator it = btree->FindFirst (new StringKey ("b_"));
+        for (oodb::BTree::Iterator it = btree->FindFirst (new oodb::StringKey ("b_"));
                 !it.IsFinished (); it.Next ()) {
             actualFwd.push_back (it.GetKey ()->ToString ());
         }
         assert (actualFwd.size () == 20 && actualFwd.front () == "b_00" && actualFwd.back () == "b_19");
 
         std::vector<std::string> actualRev;
-        for (TransactedFileBTree::Iterator it = btree->FindLast (new StringKey ("b_"));
+        for (oodb::BTree::Iterator it = btree->FindLast (new oodb::StringKey ("b_"));
                 !it.IsFinished (); it.Prev ()) {
             actualRev.push_back (it.GetKey ()->ToString ());
         }
@@ -911,8 +911,8 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // 4. Half-open range [LowerBound("b_"), UpperBound("d_")) -> all 40 "b_*" and "d_*" keys
     {
         std::vector<std::string> actual;
-        for (TransactedFileBTree::Iterator first = btree->LowerBound (new StringKey ("b_")),
-                last = btree->UpperBound (new StringKey ("d_"));
+        for (oodb::BTree::Iterator first = btree->LowerBound (new oodb::StringKey ("b_")),
+                 last = btree->UpperBound (new oodb::StringKey ("d_"));
                 first != last; ++first) {
             actual.push_back (first.GetKey ()->ToString ());
         }
@@ -922,8 +922,8 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // 5. Missing-key endpoints: [LowerBound("b_10"), UpperBound("c_")) -> "b_10".."b_19" (stops cleanly at "d_00")
     {
         std::vector<std::string> actual;
-        for (TransactedFileBTree::Iterator first = btree->LowerBound (new StringKey ("b_10")),
-                last = btree->UpperBound (new StringKey ("c_"));
+        for (oodb::BTree::Iterator first = btree->LowerBound (new oodb::StringKey ("b_10")),
+                 last = btree->UpperBound (new oodb::StringKey ("c_"));
                 first != last; ++first) {
             actual.push_back (first.GetKey ()->ToString ());
         }
@@ -933,8 +933,8 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // 6. Empty range on missing prefix: [LowerBound("c_"), UpperBound("c_")) -> 0 iterations
     {
         std::size_t count = 0;
-        for (TransactedFileBTree::Iterator first = btree->LowerBound (new StringKey ("c_")),
-                last = btree->UpperBound (new StringKey ("c_"));
+        for (oodb::BTree::Iterator first = btree->LowerBound (new oodb::StringKey ("c_")),
+                 last = btree->UpperBound (new oodb::StringKey ("c_"));
                 first != last; ++first) {
             ++count;
         }
@@ -943,28 +943,28 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
 
     // 7. Out-of-bounds endpoints: [LowerBound("z_"), End()) and [Begin(), UpperBound("0_")) -> 0 iterations
     {
-        assert (btree->LowerBound (new StringKey ("z_")) == btree->End ());
-        assert (btree->UpperBound (new StringKey ("0_")) == btree->Begin ());
+        assert (btree->LowerBound (new oodb::StringKey ("z_")) == btree->End ());
+        assert (btree->UpperBound (new oodb::StringKey ("0_")) == btree->Begin ());
     }
 }
 
-void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
-    TransactedFile::SharedPtr file = TransactedFile::Create (
-        HostEndian,
+void TestBTreeIteratorEdgeCases (const std::string &dbPath) {
+    oodb::File::SharedPtr file = oodb::File::Create (
+        util::HostEndian,
         dbPath,
         false,
-        new TransactedFileTypeDictionary,
-        new TransactedFileBTreeAllocator,
-        new TransactedFileBTreeRegistry,
-        new TransactedFileSlabObjectDepot,
+        new oodb::TypeDictionary,
+        new oodb::BTreeAllocator,
+        new oodb::BTreeRegistry,
+        new oodb::SlabObjectDepot,
         true);
 
     // 1. Empty B-tree: every lookup must immediately return End() / IsFinished()
     {
-        TransactedFile::Transaction transaction (file.Get ());
-        TransactedFileBTree::SharedPtr emptyTree =
-            TransactedFile::Object::Create<TransactedFileBTree> (
-                file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
+        oodb::File::Transaction transaction (file.Get ());
+        oodb::BTree::SharedPtr emptyTree =
+            oodb::File::Object::Create<oodb::BTree> (
+                file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
         transaction.Commit ();
 
         assert (emptyTree->Begin () == emptyTree->End ());
@@ -975,7 +975,7 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         assert (emptyTree->UpperBound (new StringKey ("a")) == emptyTree->End ());
 
         // Calling Next() / Prev() on a finished iterator must remain a safe no-op
-        TransactedFileBTree::Iterator it = emptyTree->End ();
+        oodb::BTree::Iterator it = emptyTree->End ();
         assert (!it.Next ());
         assert (!it.Prev ());
         assert (it.IsFinished ());
@@ -983,21 +983,21 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
 
     // 2. Single-entry B-tree (root leaf with count == 1): boundary transitions in both directions
     {
-        TransactedFile::Transaction transaction (file.Get ());
-        TransactedFileBTree::SharedPtr singleTree =
-            TransactedFile::Object::Create<TransactedFileBTree> (
-                file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
-        singleTree->Insert (new StringKey ("only_key"), new CloneableStringValue ("only_val"));
+        oodb::File::Transaction transaction (file.Get ());
+        oodb::BTree::SharedPtr singleTree =
+            oodb::File::Object::Create<oodb::BTree> (
+                file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
+        singleTree->Insert (new oodb::StringKey ("only_key"), new util::CloneableStringValue ("only_val"));
         transaction.Commit ();
 
-        TransactedFileBTree::Iterator fwd = singleTree->Begin ();
+        oodb::BTree::Iterator fwd = singleTree->Begin ();
         assert (!fwd.IsFinished ());
         assert (fwd.GetKey ()->ToString () == "only_key");
         assert (!fwd.Next ());
         assert (fwd.IsFinished ());
         assert (fwd == singleTree->End ());
 
-        TransactedFileBTree::Iterator rev = singleTree->RBegin ();
+        oodb::BTree::Iterator rev = singleTree->RBegin ();
         assert (!rev.IsFinished ());
         assert (rev.GetKey ()->ToString () == "only_key");
         assert (!rev.Prev ());
@@ -1015,22 +1015,22 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
     // 3. Multi-level tree with mixed Next() <-> Prev() direction reversals across internal & leaf boundaries
     {
         std::vector<std::string> keys;
-        TransactedFileBTree::SharedPtr tree;
+        oodb::BTree::SharedPtr tree;
         {
-            TransactedFile::Transaction transaction (file.Get ());
-            tree = TransactedFile::Object::Create<TransactedFileBTree> (
-                file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
+            oodb::File::Transaction transaction (file.Get ());
+            tree = oodb::File::Object::Create<oodb::BTree> (
+                file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
             for (int i = 0; i < 50; ++i) {
                 char buf[16];
                 std::snprintf (buf, sizeof (buf), "k_%03d", i);
                 keys.emplace_back (buf);
-                tree->Insert (new StringKey (buf), new CloneableStringValue (buf));
+                tree->Insert (new oodb::StringKey (buf), new util::CloneableStringValue (buf));
             }
             transaction.Commit ();
         }
 
         // Walk forward 25 steps, reverse 15 steps, walk forward to end
-        TransactedFileBTree::Iterator it = tree->Begin ();
+        oodb::BTree::Iterator it = tree->Begin ();
         std::size_t idx = 0;
         assert (it.GetKey ()->ToString () == keys[idx]);
 
@@ -1056,10 +1056,10 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         // then verify full forward, reverse, and range scans match the surviving keys 1-for-1
         std::vector<std::string> surviving;
         {
-            TransactedFile::Transaction transaction (file.Get ());
+            oodb::File::Transaction transaction (file.Get ());
             for (std::size_t i = 0; i < keys.size (); ++i) {
                 if (i % 2 == 0) {
-                    tree->Remove (StringKey (keys[i]));
+                    tree->Remove (oodb::StringKey (keys[i]));
                 }
                 else {
                     surviving.push_back (keys[i]);
@@ -1084,8 +1084,8 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         // Verify range scan across deleted keys: [LowerBound("k_010"), UpperBound("k_030"))
         // (note: both "k_010" and "k_030" were deleted, leaving odd keys "k_011".."k_029")
         std::vector<std::string> rangeKeys;
-        for (auto first = tree->LowerBound (new StringKey ("k_010")),
-                last = tree->UpperBound (new StringKey ("k_030"));
+        for (auto first = tree->LowerBound (new oodb::StringKey ("k_010")),
+                 last = tree->UpperBound (new oodb::StringKey ("k_030"));
                 first != last; ++first) {
             rangeKeys.push_back (first.GetKey ()->ToString ());
         }
@@ -1107,9 +1107,9 @@ int main (
 #endif // defined (THEKOGANS_UTIL_TYPE_Static)
     //RunAllocatorTest ("test.db");
     //RunMultiThreadedTortureTest ("test.db");
-    RunTransactedFileTortureTest ("test.db");
-    //TestTransactedFileBTreeIterators ("test.db");
-    //TestTransactedFileBTreeIteratorEdgeCases ("test.db");
+    RunFileTortureTest ("test.db");
+    //TesteBTreeIterators ("test.db");
+    //TestBTreeIteratorEdgeCases ("test.db");
     //RunAllocatorEdgeCaseTests (Path::GetCurrDirectory ());
     //RunHeapWalkerCorruptionTests (Path::GetCurrDirectory ());
     //RunHeapWalkerReferenceCorruptionTests (Path::GetCurrDirectory ());

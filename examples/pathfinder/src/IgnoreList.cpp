@@ -1,19 +1,19 @@
 // Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
-// This file is part of libthekogans_util.
+// This file is part of libthekogans_oodb.
 //
-// libthekogans_util is free software: you can redistribute it and/or modify
+// libthekogans_oodb is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// libthekogans_util is distributed in the hope that it will be useful,
+// libthekogans_oodb is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 #include <regex>
 #include "thekogans/pathfinder/IgnoreList.h"
@@ -21,11 +21,7 @@
 namespace thekogans {
     namespace pathfinder {
 
-        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (
-            thekogans::pathfinder::IgnoreList,
-            1,
-            0,
-            util::TransactedFile::Object::TYPE)
+        THEKOGANS_OODB_IMPLEMENT_FILE_OBJECT (thekogans::pathfinder::IgnoreList, 1, 0)
 
         bool IgnoreList::AddIgnore (const std::string &ignore) {
             for (std::size_t i = 0, count = value.size (); i < count; ++i) {

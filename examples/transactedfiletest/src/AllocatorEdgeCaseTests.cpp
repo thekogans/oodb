@@ -1,43 +1,44 @@
 #include <thekogans/util/Path.h>
-#include <thekogans/util/TransactedFile.h>
-#include <thekogans/util/TransactedFileTypeDictionary.h>
-#include <thekogans/util/TransactedFileBTreeAllocator.h>
-#include <thekogans/util/TransactedFileBTreeRegistry.h>
+#include <thekogans/oodb/File.h>
+#include <thekogans/oodb/TypeDictionary.h>
+#include <thekogans/oodb/BTreeAllocator.h>
+#include <thekogans/oodb/BTreeRegistry.h>
+#include <thekogans/oodb/SlabObjectDepot.h>
 
-using namespace thekogans::util;
+using namespace thekogans;
 
 void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
-    // 1. Grow-Then-Drain: forces TransactedFileBTreeAllocatorBTree to split many
+    // 1. Grow-Then-Drain: forces BTreeAllocatorBTree to split many
     //    internal nodes, then frees 95% of them to populate header.freeNodeOffset != 0,
     //    followed by small allocations that exercise freeNodeOffset reuse!
     {
-        const std::string path = MakePath (baseDir, "edge_grow_drain.db");
-        if (Path (path).Exists ()) {
-            File::Delete (path);
+        const std::string path = util::MakePath (baseDir, "edge_grow_drain.db");
+        if (util::Path (path).Exists ()) {
+            util::File::Delete (path);
         }
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian, path, false,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry,
-            new TransactedFile::ObjectDepot,
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian, path, false,
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry,
+            new oodb::SlabObjectDepot,
             true);
 
-        std::vector<TransactedFile::AddressType> offsets;
+        std::vector<oodb::File::OffsetType> offsets;
         {
-            TransactedFile::Transaction tx (file.Get ());
+            oodb::File::Transaction tx (file.Get ());
             // Allocate 600 distinct sizes (64 .. 2460 in 4-byte steps) so every size
             // creates a distinct key in TransactedFileBTreeAllocatorBTree
             for (std::size_t i = 0; i < 600; ++i) {
-                TransactedFile::SizeType sz = 64 + i * 4;
-                TransactedFile::AddressType off = file->GetAllocator ()->Alloc (sz);
+                oodb::File::SizeType sz = 64 + i * 4;
+                oodb::File::OffsetType off = file->GetAllocator ()->Alloc (sz);
                 THEKOGANS_UTIL_ASSERT (off != 0, "Alloc failed during grow phase!");
                 offsets.push_back (off);
             }
             tx.Commit ();
         }
         {
-            TransactedFile::Transaction tx (file.Get ());
+            oodb::File::Transaction tx (file.Get ());
             // Free 570 of the 600 blocks in checkerboard/reverse order to force
             // allocator B-tree node merges -> pushes free nodes onto header.freeNodeOffset
             for (std::size_t i = 0; i < 570; ++i) {
@@ -46,12 +47,12 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
             tx.Commit ();
         }
         {
-            TransactedFile::Transaction tx (file.Get ());
+            oodb::File::Transaction tx (file.Get ());
             // Allocate 120 small blocks (<= nodeBlockSize) to exercise header.freeNodeOffset != 0
             // reuse path, then free them so no orphans remain
-            std::vector<TransactedFile::AddressType> reused;
+            std::vector<oodb::File::OffsetType> reused;
             for (std::size_t i = 0; i < 120; ++i) {
-                TransactedFile::AddressType off = file->GetAllocator ()->Alloc (64);
+                oodb::File::OffsetType off = file->GetAllocator ()->Alloc (64);
                 THEKOGANS_UTIL_ASSERT (off != 0, "Alloc failed during freeNodeOffset reuse phase!");
                 reused.push_back (off);
             }
@@ -66,9 +67,9 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
         }
 
         std::size_t errorCount = 0;
-        TransactedFile::HeapWalker::ValidateHeap (file.Get (),
-            [&] (const TransactedFile::Block &, const TransactedFile::Object::BlockInfo &, std::size_t err) -> bool {
-                if (err != TransactedFile::HeapWalker::ERROR_NONE) {
+        oodb::File::HeapWalker::ValidateHeap (file.Get (),
+            [&] (const oodb::File::Block &, const oodb::File::Object::BlockInfo &, std::size_t err) -> bool {
+                if (err != oodb::File::HeapWalker::ERROR_NONE) {
                     ++errorCount;
                 }
                 return true;
@@ -78,27 +79,27 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
 
     // 2. Small-Page (4096 B) Straddle, Filler-Block & Page-Boundary Round-Up
     {
-        const std::string path = MakePath (baseDir, "edge_small_page.db");
-        if (Path (path).Exists ()) {
-            File::Delete (path);
+        const std::string path = util::MakePath (baseDir, "edge_small_page.db");
+        if (util::Path (path).Exists ()) {
+            util::File::Delete (path);
         }
         // Pass pageSize = 4096 (adjust constructor overload if pageSize is passed via Create)
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian, path, false,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry,
-            new TransactedFile::ObjectDepot,
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian, path, false,
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry,
+            new oodb::SlabObjectDepot,
             true,
             32, 8, 12);
 
-        std::vector<TransactedFile::AddressType> blocks;
+        std::vector<oodb::File::OffsetType> blocks;
         {
-            TransactedFile::Transaction tx (file.Get ());
+            oodb::File::Transaction tx (file.Get ());
             // Allocate sizes that leave 1 .. MIN_BLOCK_SIZE - 1 bytes at page end
             // (exercises round-up to page boundary) and sizes that straddle 4096-byte pages
             for (std::size_t i = 0; i < 64; ++i) {
-                TransactedFile::SizeType sz = 3900 + (i % 128);
+                oodb::File::SizeType sz = 3900 + (i % 128);
                 blocks.push_back (file->GetAllocator ()->Alloc (sz));
             }
             // Free every other block to create free holes that straddle page boundaries,
@@ -113,13 +114,13 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
             tx.Commit ();
         }
 
-        TransactedFile::HeapWalker::Stats stats;
-        TransactedFile::HeapWalker::GetStats (file.Get (), stats);
+        oodb::File::HeapWalker::Stats stats;
+        oodb::File::HeapWalker::GetStats (file.Get (), stats);
         THEKOGANS_UTIL_ASSERT (stats.totalBlocks > 0, "Expected non-empty heap stats!");
 
         {
             // Clean up all allocated blocks
-            TransactedFile::Transaction cleanupTx (file.Get ());
+            oodb::File::Transaction cleanupTx (file.Get ());
             for (auto off : blocks) {
                 if (off != 0) {
                     file->GetAllocator ()->Free (off);
@@ -129,9 +130,9 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
         }
 
         std::size_t errorCount = 0;
-        TransactedFile::HeapWalker::ValidateHeap (file.Get (),
-            [&] (const TransactedFile::Block &, const TransactedFile::Object::BlockInfo &, std::size_t err) -> bool {
-                if (err != TransactedFile::HeapWalker::ERROR_NONE) {
+        oodb::File::HeapWalker::ValidateHeap (file.Get (),
+            [&] (const oodb::File::Block &, const oodb::File::Object::BlockInfo &, std::size_t err) -> bool {
+                if (err != oodb::File::HeapWalker::ERROR_NONE) {
                     ++errorCount;
                 }
                 return true;
@@ -141,30 +142,30 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
 
     // 3. Secure Mode (secure = true): exercises ALLOC_POISON & FREE_POISON scrubbing
     {
-        const std::string path = MakePath (baseDir, "edge_secure.db");
-        if (Path (path).Exists ()) {
-            File::Delete (path);
+        const std::string path = util::MakePath (baseDir, "edge_secure.db");
+        if (util::Path (path).Exists ()) {
+            util::File::Delete (path);
         }
-        TransactedFile::SharedPtr file = TransactedFile::Create (
-            HostEndian, path, true /* secure */,
-            new TransactedFileTypeDictionary,
-            new TransactedFileBTreeAllocator,
-            new TransactedFileBTreeRegistry,
-            new TransactedFile::ObjectDepot,
+        oodb::File::SharedPtr file = oodb::File::Create (
+            util::HostEndian, path, true /* secure */,
+            new oodb::TypeDictionary,
+            new oodb::BTreeAllocator,
+            new oodb::BTreeRegistry,
+            new oodb::SlabObjectDepot,
             true);
 
-        TransactedFile::AddressType b1 = 0;
-        TransactedFile::AddressType b2 = 0;
-        TransactedFile::AddressType b3 = 0;
+        oodb::File::OffsetType b1 = 0;
+        oodb::File::OffsetType b2 = 0;
+        oodb::File::OffsetType b3 = 0;
         {
-            TransactedFile::Transaction tx (file.Get ());
+            oodb::File::Transaction tx (file.Get ());
             b1 = file->GetAllocator ()->Alloc (512);
             b2 = file->GetAllocator ()->Alloc (512);
             b3 = file->GetAllocator ()->Alloc (512);
             // Write non-zero user payload to b2, then free b2 (leaves middle free block)
             {
-                TransactedFile::Range r (file.Get (), b2, 512, false);
-                std::vector<ui8> pattern (512, 0x5A);
+                oodb::File::Range r (file.Get (), b2, 512, false);
+                std::vector<util::ui8> pattern (512, 0x5A);
                 r.Write (pattern.data (), pattern.size ());
             }
             file->GetAllocator ()->Free (b2);
@@ -172,9 +173,9 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
         }
 
         std::size_t errorCount = 0;
-        TransactedFile::HeapWalker::ValidateHeap (file.Get (),
-            [&] (const TransactedFile::Block &, const TransactedFile::Object::BlockInfo &, std::size_t err) -> bool {
-                if (err != TransactedFile::HeapWalker::ERROR_NONE) {
+        oodb::File::HeapWalker::ValidateHeap (file.Get (),
+            [&] (const oodb::File::Block &, const oodb::File::Object::BlockInfo &, std::size_t err) -> bool {
+                if (err != oodb::File::HeapWalker::ERROR_NONE) {
                     ++errorCount;
                 }
                 return true;
@@ -182,7 +183,7 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
         THEKOGANS_UTIL_ASSERT (errorCount == 0, "Secure file failed ValidateHeap!");
 
         {
-            TransactedFile::Transaction cleanupTx (file.Get ());
+            oodb::File::Transaction cleanupTx (file.Get ());
             file->GetAllocator ()->Free (b1);
             file->GetAllocator ()->Free (b3);
             cleanupTx.Commit ();

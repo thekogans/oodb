@@ -1,19 +1,19 @@
 // Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
-// This file is part of libthekogans_util.
+// This file is part of libthekogans_oodb.
 //
-// libthekogans_util is free software: you can redistribute it and/or modify
+// libthekogans_oodb is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// libthekogans_util is distributed in the hope that it will be useful,
+// libthekogans_oodb is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 #if !defined (__thekogans_pathfinder_Roots_h)
 #define __thekogans_pathfinder_Roots_h
@@ -21,10 +21,10 @@
 #include <string>
 #include <vector>
 #include "thekogans/util/Serializable.h"
-#include "thekogans/util/TransactedFile.h"
 #include "thekogans/util/SerializableValues.h"
 #include "thekogans/util/Subscriber.h"
 #include "thekogans/util/Producer.h"
+#include "thekogans/oodb/File.h"
 #include "thekogans/pathfinder/Root.h"
 #include "thekogans/pathfinder/IgnoreList.h"
 
@@ -80,13 +80,13 @@ namespace thekogans {
         /// Roots is an \see{ArrayValue<Root::SharedPtr>}. It
         /// keeps track of all the \see{Root}s.
         struct Roots :
-                public virtual util::TransactedFile::Object,
+                public oodb::File::Object,
                 public util::ArrayValue<Root::SharedPtr>,
                 public util::Subscriber<RootEvents>,
                 public util::Producer<RootsEvents> {
             /// \brief
             /// Roots is a \see{util::Serializable}.
-            THEKOGANS_UTIL_DECLARE_SERIALIZABLE (Roots)
+            THEKOGANS_OODB_DECLARE_FILE_OBJECT (Roots)
 
             /// \brief
             /// Given a path, scan the directory tree rooted at it.

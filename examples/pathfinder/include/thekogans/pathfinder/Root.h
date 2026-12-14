@@ -1,19 +1,19 @@
 // Copyright 2011 Boris Kogan (boris@thekogans.net)
 //
-// This file is part of libthekogans_util.
+// This file is part of libthekogans_oodb.
 //
-// libthekogans_util is free software: you can redistribute it and/or modify
+// libthekogans_oodb is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// libthekogans_util is distributed in the hope that it will be useful,
+// libthekogans_oodb is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
 
 #if !defined (__thekogans_pathfinder_Root_h)
 #define __thekogans_pathfinder_Root_h
@@ -24,8 +24,8 @@
 #include "thekogans/util/Subscriber.h"
 #include "thekogans/util/Producer.h"
 #include "thekogans/util/Serializer.h"
-#include "thekogans/util/TransactedFileBTree.h"
-#include "thekogans/util/TransactedFileObjects.h"
+#include "thekogans/oodb/BTree.h"
+#include "thekogans/oodb/Objects.h"
 #include "thekogans/pathfinder/Database.h"
 #include "thekogans/pathfinder/IgnoreList.h"
 
@@ -68,29 +68,29 @@ namespace thekogans {
 
         private:
             std::string path;
-            util::TransactedFileBTree::SharedPtr pathBTree;
-            util::TransactedFileBTree::SharedPtr componentBTree;
+            oodb::BTree::SharedPtr pathBTree;
+            oodb::BTree::SharedPtr componentBTree;
             bool active;
 
         public:
             Root (
                 std::string path_ = std::string (),
-                util::TransactedFile::OffsetType pathBTreeOffset = 0,
-                util::TransactedFile::OffsetType componentBTreeOffset = 0,
+                oodb::File::OffsetType pathBTreeOffset = 0,
+                oodb::File::OffsetType componentBTreeOffset = 0,
                 bool active_ = true) :
                 path (path_),
                 pathBTree (
-                    util::TransactedFile::Object::Create<util::TransactedFileBTree> (
+                    oodb::File::Object::Create<oodb::BTree> (
                         Database::Instance ()->GetFile (),
                         pathBTreeOffset,
-                        util::GUIDKey::GetContext (),
-                        util::StringObject::GetContext ())),
+                        oodb::GUIDKey::GetContext (),
+                        oodb::StringObject::GetContext ())),
                 componentBTree (
-                    util::TransactedFile::Object::Create<util::TransactedFileBTree> (
+                    oodb::File::Object::Create<oodb::BTree> (
                         Database::Instance ()->GetFile (),
                         componentBTreeOffset,
-                        util::StringKey::GetContext (),
-                        util::GUIDArrayObject::GetContext ())),
+                        oodb::StringKey::GetContext (),
+                        oodb::GUIDArrayObject::GetContext ())),
                 active (active_) {}
 
             inline const std::string &GetPath () const {
@@ -107,8 +107,8 @@ namespace thekogans {
             inline std::size_t Size () const {
                 return
                     util::Serializer::Size (path) +
-                    util::TransactedFile::OffsetTypeSize +
-                    util::TransactedFile::OffsetTypeSize +
+                    oodb::File::OffsetTypeSize +
+                    oodb::File::OffsetTypeSize +
                     util::Serializer::Size (active);
             }
 
