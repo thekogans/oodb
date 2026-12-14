@@ -1,0 +1,59 @@
+<thekogans_make organization = "thekogans"
+                project = "oodb"
+                project_type = "library"
+                major_version = "0"
+                minor_version = "1"
+                patch_version = "0"
+                guid = "5625062f59f110481aa2ef693e00714d"
+                schema_version = "2">
+  <dependencies>
+    <dependency organization = "thekogans"
+                name = "util"/>
+  </dependencies>
+  <if condition = "$(TOOLCHAIN_OS) == 'Windows'">
+    <c_preprocessor_definitions>
+      <c_preprocessor_definition>_CRT_SECURE_NO_WARNINGS</c_preprocessor_definition>
+      <c_preprocessor_definition>_CRT_SECURE_NO_DEPRECATE</c_preprocessor_definition>
+      <c_preprocessor_definition>_CRT_NONSTDC_NO_DEPRECATE</c_preprocessor_definition>
+    </c_preprocessor_definitions>
+  </if>
+  <cpp_headers prefix = "include">
+    <cpp_header>$(organization)/$(project_directory)/Allocator.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Block.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/BTree.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/BTreeAllocator.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/BTreeAllocatorBTree.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/BTreeRegistry.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/BTreeKeys.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Cloneable.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Config.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/File.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Header.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/HeapWalker.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Object.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/ObjectDepot.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Objects.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Range.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/Registry.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/SlabObjectDepot.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/ToStringConvertible.h</cpp_header>
+    <cpp_header>$(organization)/$(project_directory)/TypeDictionary.h</cpp_header>
+  </cpp_headers>
+  <cpp_sources prefix = "src">
+    <cpp_source>Block.cpp</cpp_source>
+    <cpp_source>BTree.cpp</cpp_source>
+    <cpp_source>BTreeAllocator.cpp</cpp_source>
+    <cpp_source>BTreeAllocatorBTree.cpp</cpp_source>
+    <cpp_source>BTreeKeys.cpp</cpp_source>
+    <cpp_source>BTreeRegistry.cpp</cpp_source>
+    <cpp_source>File.cpp</cpp_source>
+    <cpp_source>Header.cpp</cpp_source>
+    <cpp_source>HeapWalker.cpp</cpp_source>
+    <cpp_source>Object.cpp</cpp_source>
+    <cpp_source>Objects.cpp</cpp_source>
+    <cpp_source>Range.cpp</cpp_source>
+    <cpp_source>SlabObjectDepot.cpp</cpp_source>
+    <cpp_source>Transaction.cpp</cpp_source>
+    <cpp_source>TypeDictionary.cpp</cpp_source>
+  </cpp_sources>
+</thekogans_make>

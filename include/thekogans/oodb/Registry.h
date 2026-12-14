@@ -1,0 +1,37 @@
+// Copyright 2011 Boris Kogan (boris@thekogans.net)
+//
+// This file is part of libthekogans_oodb.
+//
+// libthekogans_oodb is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// libthekogans_oodb is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with libthekogans_oodb. If not, see <http://www.gnu.org/licenses/>.
+
+/// \struct File::Registry Registry.h thekogans/oodb/Registry.h
+///
+/// \brief
+/// Registry provides global associative storage for \see{File}
+/// clients. Use it to store and retrieve any value derived from \see{Object}.
+/// The key type is std::string.
+struct _LIB_THEKOGANS_OODB_DECL Registry : public virtual RefCounted {
+    THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Registry)
+
+    /// \brief
+    /// Given a key, retrieve the associated value. If key is not found,
+    /// return nullptr.
+    /// \param[in] key Key whose value to retrieve.
+    /// \return Value @ key, nullptr if key is not found.
+    virtual util::Serializable::SharedPtr GetValue (const std::string & /*key*/) = 0;
+    virtual bool InsertValue (
+        const std::string & /*key*/,
+        util::Serializable::SharedPtr /*value*/) = 0;
+    virtual void RemoveValue (const std::string & /*key*/) = 0;
+};
