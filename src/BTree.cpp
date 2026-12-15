@@ -338,15 +338,8 @@ namespace thekogans {
                 util::LockGuard<util::SpinLock> guard (GetFaultInStripe (this, index + 1024));
                 val = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
                 if (val == nullptr) {
-                    File::Object::SharedPtr value;
-                    if (entries[index].valueAddress.IsHandle ()) {
-                        value = file->GetObjectDepot ()->GetObject (entries[index].valueAddress.GetHandle ());
-                    }
-                    else {
-                        File::ObjectRange valueRange (file, entries[index].valueAddress.GetOffset ());
-                        valueRange >> value;
-                        value->Producer<File::ObjectEvents>::Subscribe (*this);
-                    }
+                    File::Object::SharedPtr value =
+                        File::Object::Load (file, entries[index].valueAddress, this);
                     val = value.Release ();
                     __atomic_store_n (&entries[index].value, val, __ATOMIC_RELEASE);
                 }

@@ -49,7 +49,28 @@ namespace thekogans {
         }
     #endif // defined (THEKOGANS_OODB_TYPE_Static)
 
-        void File::Object::DestroyObject (
+        File::Object::SharedPtr File::Object::Load (
+                File *file,
+                Address address,
+                Subscriber<ObjectEvents> *subscriber) {
+            if (THEKOGANS_UTIL_LIKELY (file != nullptr && address)) {
+                SharedPtr object;
+                if (address.IsHandle ()) {
+                    object = file->GetObjectDepot ()->GetObject (address.GetHandle ());
+                }
+                else {
+                    ObjectRange range (file, address.GetOffset ());
+                    range >> object;
+                    if (subscriber != nullptr) {
+                        object->Producer<File::ObjectEvents>::Subscribe (*subscriber);
+                    }
+                }
+                return object;
+            }
+            return nullptr;
+        }
+
+        void File::Object::Destroy (
                 File *file,
                 OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
@@ -193,7 +214,7 @@ namespace thekogans {
                         File::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
                 // Can't call FreeObject here. it's not virtual.
-                DestroyObject (file, offset);
+                Destroy (file, offset);
                 Producer<ObjectEvents>::Produce (
                     std::bind (
                         &ObjectEvents::OnFileObjectFreeBlock,

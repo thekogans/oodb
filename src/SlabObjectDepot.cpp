@@ -125,7 +125,8 @@ namespace thekogans {
             File::Object::Handle head = freeHead.load (std::memory_order_acquire);
             while (head.GetIndex () != 0) {
                 Slot *slot = GetSlot (head.GetIndex (), false);
-                Object::Handle desired{slot->freeNext.load (std::memory_order_relaxed), head.GetGeneration () + 1};
+                Object::Handle desired{
+                    slot->freeNext.load (std::memory_order_relaxed), head.GetGeneration () + 1};
                 if (freeHead.compare_exchange_weak (
                         head, desired,
                         std::memory_order_acq_rel,
@@ -226,7 +227,6 @@ namespace thekogans {
             else {
                 Slot *slot = AllocSlot ();
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
-                    util::LockGuard<util::SpinLock> guard (slot->spinLock);
                     slot->references = 1;
                     slot->offset = object.GetOffset ();
                     slot->object.Reset (&object);
@@ -290,7 +290,7 @@ namespace thekogans {
             if (THEKOGANS_UTIL_LIKELY (handle)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: SlabObjectDepot::AddSharedRef can only be "
+                        "Structural Logic Error: SlabObjectDepot::AddObjectReference can only be "
                         "called during transaction in progress and allocation phases (%s).",
                         File::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
@@ -316,7 +316,7 @@ namespace thekogans {
                 }
                 else {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Invalid handle passed to AddObjectReference (%u, %u).",
+                        "Invalid handle passed to SlabObjectDepot::AddObjectReference (%u, %u).",
                         handle.GetGeneration (), handle.GetIndex ());
                 }
             }
@@ -326,8 +326,8 @@ namespace thekogans {
             if (THEKOGANS_UTIL_LIKELY (handle)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: SlabObjectDepot::ReleaseSharedRef can only be "
-                        "called during transaction in progress and allocation phases (%s).",
+                        "Structural Logic Error: SlabObjectDepot::ReleaseObjectReference can "
+                        "only be called during transaction in progress and allocation phases (%s).",
                         File::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
                 File::OffsetType offset{0};
@@ -335,7 +335,8 @@ namespace thekogans {
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     util::LockGuard<util::SpinLock> guard (slot->spinLock);
                     if (THEKOGANS_UTIL_LIKELY (slot->handle.GetGeneration () == handle.GetGeneration ())) {
-                        THEKOGANS_UTIL_ASSERT (slot->references > 0, "Underflow in ReleaseReference.");
+                        THEKOGANS_UTIL_ASSERT (slot->references > 0,
+                            "Underflow in SlabObjectDepot::ReleaseObjectReference.");
                         if (slot->references > 0) {
                             if (--slot->references == 0) {
                                 offset = slot->offset;
@@ -359,11 +360,11 @@ namespace thekogans {
                 }
                 else {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Invalid handle passed to ReleaseObjectReference (%u, %u).",
+                        "Invalid handle passed to SlabObjectDepot::ReleaseObjectReference (%u, %u).",
                         handle.GetGeneration (), handle.GetIndex ());
                 }
                 if (offset != 0) {
-                    Object::DestroyObject (file, offset);
+                    Object::Destroy (file, offset);
                 }
             }
         }

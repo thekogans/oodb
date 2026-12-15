@@ -105,6 +105,7 @@ struct _LIB_THEKOGANS_OODB_DECL Object :
             return value != other.value;
         }
     };
+    static_assert (sizeof (Handle) == Handle::SIZE);
     static_assert (std::atomic<Handle>::is_always_lock_free);
 
     struct Address {
@@ -187,7 +188,7 @@ struct _LIB_THEKOGANS_OODB_DECL Object :
                     object->FreeBlock ();
                 }
                 else if (GetOffset () != 0) {
-                    Object::DestroyObject (file, GetOffset ());
+                    Object::Destroy (file, GetOffset ());
                 }
             }
         }
@@ -203,7 +204,7 @@ protected:
     /// \brief
     /// Our address inside the \see{File}.
     OffsetType offset{0};
-    Handle handle{0, 0};
+    Handle handle{0};
     std::size_t size{0};
     bool destroyed{false};
 
@@ -245,7 +246,11 @@ public:
         return deleters;
     }
 
-    static void DestroyObject (
+    static Object::SharedPtr Load (
+        File *file,
+        Address address,
+        Subscriber<ObjectEvents> *subscriber = nullptr);
+    static void Destroy (
         File *file,
         OffsetType offset);
     static void FreeObject (
