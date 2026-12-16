@@ -74,10 +74,10 @@ void RunObjectDepotTest (const std::string &dbPath) {
 
         // 1.
         auto objA = oodb::File::Object::Create<oodb::StringObject> (
-            file.Get (), 0, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+            file.Get (), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
         THEKOGANS_UTIL_ASSERT (!objA->GetAddress ().IsHandle (), "Wrong address type on objA.");
         auto objB = oodb::File::Object::Create<oodb::StringObject> (
-            file.Get (), 0, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+            file.Get (), "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
         auto hB = objectDepot->AddObject (*objB);
         util::ui32 references = objectDepot->GetObjectReferences (hB);
         THEKOGANS_UTIL_ASSERT (references == 1, "Invalid reference count %u.", references);
@@ -85,7 +85,7 @@ void RunObjectDepotTest (const std::string &dbPath) {
 
         // 1.3
         auto treeA = oodb::File::Object::Create<oodb::BTree> (
-            file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), true);
+            file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), true);
         registry->InsertValue ("treeA", treeA);
         treeA->Insert (new oodb::StringKey ("kA"), objA);
         THEKOGANS_UTIL_ASSERT (!objA->GetAddress ().IsHandle (), "Wrong address type on objA.");
@@ -95,7 +95,7 @@ void RunObjectDepotTest (const std::string &dbPath) {
 
         // 2.
         auto treeB = oodb::File::Object::Create<oodb::BTree> (
-            file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), true);
+            file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), true);
         registry->InsertValue ("treeB", treeB);
         treeB->Insert (new oodb::StringKey ("kB"), objB);
         references = objectDepot->GetObjectReferences (hB);
@@ -129,7 +129,7 @@ void RunObjectDepotTest (const std::string &dbPath) {
         THEKOGANS_UTIL_ASSERT (references == objectDepot->GetObjectReferences (objAB->GetHandle ()),
             "Invalid reference count %u.", references);
         auto objC = oodb::File::Object::Create<oodb::StringObject> (
-            file.Get (), 0, "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC");
+            file.Get (), "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC");
         result = treeA->InsertOrReplace (new oodb::StringKey ("kB"), objC);
         references = objectDepot->GetObjectReferences (objAB->GetHandle ());
         THEKOGANS_UTIL_ASSERT (references == 1, "Invalid reference count %u.", references);
@@ -185,7 +185,7 @@ void RunObjectDepotTest (const std::string &dbPath) {
             oodb::StringKey::SharedPtr k = new oodb::StringKey ("key_" + std::to_string (i));
             oodb::StringObject::SharedPtr v =
                 oodb::File::Object::Create<oodb::StringObject> (
-                    file.Get (), 0, "value_" + std::to_string (i));
+                    file.Get (), "value_" + std::to_string (i));
             if ((i % 3) == 0) {
                 objectDepot->AddObject (*v);
                 if ((i % 5) == 0) {

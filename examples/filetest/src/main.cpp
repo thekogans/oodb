@@ -580,7 +580,7 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
                     if (action < 5) {
                         // Insert / Overwrite
                         std::string payload (32 + (rng () % 512), static_cast<char> ('A' + (t % 26)));
-                        auto obj = oodb::File::Object::Create<oodb::StringObject> (file.Get (), 0, payload);
+                        auto obj = oodb::File::Object::Create<oodb::StringObject> (file.Get (), payload);
                         std::lock_guard<std::mutex> lock (oracleMutex);
                         if (registry->InsertValue (key, obj)) {
                             cycleState[key] = payload;
@@ -688,13 +688,13 @@ void RunFileTortureTest (const std::string &dbPath) {
             oodb::BTree::SharedPtr treeA = registry->GetValue ("treeA");
             if (treeA == nullptr) {
                 treeA = oodb::File::Object::Create<oodb::BTree> (
-                    file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), false);
+                    file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), false);
                 registry->InsertValue ("treeA", treeA);
             }
             oodb::BTree::SharedPtr treeB = registry->GetValue ("treeB");
             if (treeB == nullptr) {
                 treeB = oodb::File::Object::Create<oodb::BTree> (
-                    file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), false);
+                    file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), false);
                 registry->InsertValue ("treeB", treeB);
             }
 
@@ -855,7 +855,7 @@ void TestBTreeIterators (const std::string &dbPath) {
     // with internal separator keys, partial leaf fills, and multi-level parent stacks.
     oodb::BTree::SharedPtr btree =
         oodb::File::Object::Create<oodb::BTree> (
-            file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
+            file.Get (), oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
     // Insert keys across prefixes: "a_00".."a_19", "b_00".."b_19", "d_00".."d_19"
     // Intentionally omit "c_*" to test missing-key LowerBound / UpperBound!
     for (const char *prefix : {"a_", "b_", "d_"}) {
@@ -964,7 +964,7 @@ void TestBTreeIteratorEdgeCases (const std::string &dbPath) {
         oodb::File::Transaction transaction (file.Get ());
         oodb::BTree::SharedPtr emptyTree =
             oodb::File::Object::Create<oodb::BTree> (
-                file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
+                file.Get (), oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
         transaction.Commit ();
 
         assert (emptyTree->Begin () == emptyTree->End ());
@@ -986,7 +986,7 @@ void TestBTreeIteratorEdgeCases (const std::string &dbPath) {
         oodb::File::Transaction transaction (file.Get ());
         oodb::BTree::SharedPtr singleTree =
             oodb::File::Object::Create<oodb::BTree> (
-                file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
+                file.Get (), oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
         singleTree->Insert (new oodb::StringKey ("only_key"), new util::CloneableStringValue ("only_val"));
         transaction.Commit ();
 
@@ -1019,7 +1019,7 @@ void TestBTreeIteratorEdgeCases (const std::string &dbPath) {
         {
             oodb::File::Transaction transaction (file.Get ());
             tree = oodb::File::Object::Create<oodb::BTree> (
-                file.Get (), 0, oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
+                file.Get (), oodb::StringKey::GetContext (), util::CloneableStringValue::GetContext (), false, 4);
             for (int i = 0; i < 50; ++i) {
                 char buf[16];
                 std::snprintf (buf, sizeof (buf), "k_%03d", i);

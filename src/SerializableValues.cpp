@@ -20,16 +20,8 @@
 namespace thekogans {
     namespace util {
 
-        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (
-            thekogans::util::AddressArrayValue,
-            1,
-            0,
-            Serializable::TYPE)
-        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (
-            thekogans::util::CloneableAddressArrayValue,
-            1,
-            0,
-            Serializable::TYPE)
+        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (thekogans::util::AddressArrayValue, 1, 0)
+        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (thekogans::util::CloneableAddressArrayValue, 1, 0)
 
     } // namespace util
 } // namespace thekogans

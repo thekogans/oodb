@@ -333,27 +333,25 @@ namespace thekogans {
         }
 
         util::Serializable::SharedPtr BTree::Node::GetValue (util::ui32 index) {
-            Serializable *val = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
-            if (THEKOGANS_UTIL_UNLIKELY (val == nullptr && entries[index].valueAddress)) {
+            Serializable *value = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
+            if (THEKOGANS_UTIL_UNLIKELY (value == nullptr) && THEKOGANS_UTIL_LIKELY (entries[index].valueAddress)) {
                 util::LockGuard<util::SpinLock> guard (GetFaultInStripe (this, index + 1024));
-                val = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
-                if (val == nullptr) {
-                    File::Object::SharedPtr value =
-                        File::Object::Load (file, entries[index].valueAddress, this);
-                    val = value.Release ();
-                    __atomic_store_n (&entries[index].value, val, __ATOMIC_RELEASE);
+                value = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
+                if (THEKOGANS_UTIL_LIKELY (value == nullptr)) {
+                    value = entries[index].valueAddress.Load (file, this).Release ();
+                    __atomic_store_n (&entries[index].value, value, __ATOMIC_RELEASE);
                 }
             }
-            return val;
+            return value;
         }
 
         BTree::Node *BTree::Node::GetChild (util::ui32 index) {
             if (THEKOGANS_UTIL_UNLIKELY (index == 0)) {
                 Node *child = __atomic_load_n (&left, __ATOMIC_ACQUIRE);
-                if (THEKOGANS_UTIL_UNLIKELY (child == nullptr && leftOffset != 0)) {
+                if (THEKOGANS_UTIL_UNLIKELY (child == nullptr) && THEKOGANS_UTIL_LIKELY (leftOffset != 0)) {
                     util::LockGuard<util::SpinLock> guard (GetFaultInStripe (this, 0));
                     child = __atomic_load_n (&left, __ATOMIC_ACQUIRE);
-                    if (child == nullptr) {
+                    if (THEKOGANS_UTIL_LIKELY (child == nullptr)) {
                         child = Alloc (btree, file, leftOffset);
                         child->Producer<File::ObjectEvents>::Subscribe (*this);
                         __atomic_store_n (&left, child, __ATOMIC_RELEASE);
@@ -364,10 +362,10 @@ namespace thekogans {
             else {
                 --index;
                 Node *child = __atomic_load_n (&entries[index].right, __ATOMIC_ACQUIRE);
-                if (THEKOGANS_UTIL_UNLIKELY (child == nullptr && entries[index].rightOffset != 0)) {
+                if (THEKOGANS_UTIL_UNLIKELY (child == nullptr) && THEKOGANS_UTIL_LIKELY (entries[index].rightOffset != 0)) {
                     util::LockGuard<util::SpinLock> guard (GetFaultInStripe (this, index + 1));
                     child = __atomic_load_n (&entries[index].right, __ATOMIC_ACQUIRE);
-                    if (child == nullptr) {
+                    if (THEKOGANS_UTIL_LIKELY (child == nullptr)) {
                         child = Alloc (btree, file, entries[index].rightOffset);
                         child->Producer<File::ObjectEvents>::Subscribe (*this);
                         __atomic_store_n (&entries[index].right, child, __ATOMIC_RELEASE);

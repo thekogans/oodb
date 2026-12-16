@@ -138,19 +138,19 @@ struct _LIB_THEKOGANS_OODB_DECL Object :
         }
 
         constexpr Handle GetHandle () const noexcept {
-            return IsHandle () ? Handle (value & ~HANDLE_MASK) : Handle{};
+            return Handle (IsHandle () ? (value & ~HANDLE_MASK) : 0);
         }
 
         constexpr util::ui32 GetIndex () const noexcept {
-            return IsHandle () ? GetHandle ().GetIndex () : 0;
+            return GetHandle ().GetIndex ();
         }
 
         constexpr util::ui32 GetGeneration () const noexcept {
-            return IsHandle () ? GetHandle ().GetGeneration () : 0;
+            return GetHandle ().GetGeneration ();
         }
 
         constexpr explicit operator bool () const noexcept {
-            return IsHandle () ? static_cast<bool> (GetHandle ()) : (value != 0);
+            return static_cast<bool> ((value & ~HANDLE_MASK) != 0);
         }
 
         constexpr bool operator == (const Address &other) const noexcept {
@@ -161,37 +161,17 @@ struct _LIB_THEKOGANS_OODB_DECL Object :
             return value != other.value;
         }
 
+        Object::SharedPtr Load (
+            File *file,
+            Subscriber<ObjectEvents> *subscriber = nullptr) const;
         void Retain (
-                File *file,
-                Object *object = nullptr,
-                Subscriber<ObjectEvents> *subscriber = nullptr) const {
-            if (IsHandle ()) {
-                file->GetObjectDepot ()->AddObjectReference (GetHandle ());
-            }
-            else if (object != nullptr && subscriber != nullptr) {
-                object->Producer<ObjectEvents>::Subscribe (*subscriber);
-            }
-        }
-
+            File *file,
+            Object *object = nullptr,
+            util::Subscriber<ObjectEvents> *subscriber = nullptr) const;
         void Release (
-                File *file,
-                Object *object = nullptr,
-                Subscriber<ObjectEvents> *subscriber = nullptr) const {
-            if (IsHandle ()) {
-                file->GetObjectDepot ()->ReleaseObjectReference (GetHandle ());
-            }
-            else {
-                if (object != nullptr && subscriber != nullptr) {
-                    object->Producer<ObjectEvents>::Unsubscribe (*subscriber);
-                }
-                if (object != nullptr) {
-                    object->FreeBlock ();
-                }
-                else if (GetOffset () != 0) {
-                    Object::Destroy (file, GetOffset ());
-                }
-            }
-        }
+            File *file,
+            Object *object = nullptr,
+            util::Subscriber<ObjectEvents> *subscriber = nullptr) const;
     };
     static_assert (sizeof (Address) == Address::SIZE);
     static_assert (std::atomic<Address>::is_always_lock_free);
@@ -225,12 +205,11 @@ public:
     template<typename T, typename... Args>
     static typename T::SharedPtr Create (
             File *file,
-            OffsetType offset,
             Args&&... args) {
         THEKOGANS_UTIL_ASSERT (file != nullptr,
             "File::Object::Create called with nullptr for File.");
         typename T::SharedPtr object (new T (std::forward<Args> (args)...));
-        object->Init (file, offset);
+        object->Init (file, 0);
         return object;
     }
 
@@ -246,10 +225,6 @@ public:
         return deleters;
     }
 
-    static Object::SharedPtr Load (
-        File *file,
-        Address address,
-        Subscriber<ObjectEvents> *subscriber = nullptr);
     static void Destroy (
         File *file,
         OffsetType offset);

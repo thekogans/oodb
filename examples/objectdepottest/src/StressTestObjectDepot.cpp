@@ -82,7 +82,7 @@ void StressTestObjectDepot (const std::string &dbPath) {
                         // IDEMPOTENT ADD (mints slot with references = 1)
                         if (activeObjects.fetch_add (1, std::memory_order_relaxed) < TOTAL_CAPACITY - NUM_THREADS) {
                             auto obj = oodb::File::Object::Create<oodb::StringObject> (
-                                file.Get (), 0, "thread_" + std::to_string (t) + "_op_" + std::to_string (op));
+                                file.Get (), "thread_" + std::to_string (t) + "_op_" + std::to_string (op));
                             oodb::File::Object::Handle h = depot->AddObject (*obj);
                             if (h) {
                                 util::ui64 prev = sharedTable[bucket].rawHandle.exchange (h.value, std::memory_order_acq_rel);

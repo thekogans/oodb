@@ -110,12 +110,12 @@ int main (
                 oodb::File::Transaction transaction (Database::Instance ()->GetFile ());
                 roots = Database::Instance ()->GetRegistry ()->GetValue ("roots");
                 if (roots == nullptr) {
-                    roots = oodb::File::Object::Create<Roots> (Database::Instance ()->GetFile (), 0);
+                    roots = oodb::File::Object::Create<Roots> (Database::Instance ()->GetFile ());
                     Database::Instance ()->GetRegistry ()->InsertValue ("roots", roots);
                 }
                 ignoreList = Database::Instance ()->GetRegistry ()->GetValue ("ignore_list");
                 if (ignoreList == nullptr) {
-                    ignoreList = oodb::File::Object::Create<IgnoreList> (Database::Instance ()->GetFile (), 0);
+                    ignoreList = oodb::File::Object::Create<IgnoreList> (Database::Instance ()->GetFile ());
                     Database::Instance ()->GetRegistry ()->InsertValue ("ignore_list", ignoreList);
                 }
                 transaction.Commit ();

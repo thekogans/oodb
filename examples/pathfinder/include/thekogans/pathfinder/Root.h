@@ -75,23 +75,9 @@ namespace thekogans {
         public:
             Root (
                 std::string path_ = std::string (),
-                oodb::File::OffsetType pathBTreeOffset = 0,
-                oodb::File::OffsetType componentBTreeOffset = 0,
-                bool active_ = true) :
-                path (path_),
-                pathBTree (
-                    oodb::File::Object::Create<oodb::BTree> (
-                        Database::Instance ()->GetFile (),
-                        pathBTreeOffset,
-                        oodb::GUIDKey::GetContext (),
-                        oodb::StringObject::GetContext ())),
-                componentBTree (
-                    oodb::File::Object::Create<oodb::BTree> (
-                        Database::Instance ()->GetFile (),
-                        componentBTreeOffset,
-                        oodb::StringKey::GetContext (),
-                        oodb::GUIDArrayObject::GetContext ())),
-                active (active_) {}
+                oodb::File::Object::Address pathBTreeAddress = oodb::File::Object::Address{},
+                oodb::File::Object::Address componentBTreeAddress = oodb::File::Object::Address{},
+                bool active_ = true);
 
             inline const std::string &GetPath () const {
                 return path;

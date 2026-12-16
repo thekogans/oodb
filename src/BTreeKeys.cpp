@@ -24,8 +24,7 @@
 namespace thekogans {
     namespace oodb {
 
-        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (
-            thekogans::oodb::StringKey, 1, 0, BTree::Key::TYPE)
+        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (thekogans::oodb::StringKey, 1, 0, BTree::Key::TYPE)
 
         util::i32 StringKey::PrefixCompare (const Key &key_) const {
             if (THEKOGANS_UTIL_LIKELY (key_.Type () == TYPE)) {
@@ -53,8 +52,7 @@ namespace thekogans {
                 util::StringCompare (key.c_str (), rhs.c_str ());
         }
 
-        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (
-            thekogans::oodb::GUIDKey, 1, util::GUID::SIZE, BTree::Key::TYPE)
+        THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (thekogans::oodb::GUIDKey, 1, util::GUID::SIZE, BTree::Key::TYPE)
 
         util::i32 GUIDKey::PrefixCompare (const Key &key_) const {
             return util::StringCompare (hexString.c_str (), key_.ToString ().c_str (), hexString.size ());

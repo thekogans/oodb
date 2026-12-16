@@ -29,6 +29,61 @@
 namespace thekogans {
     namespace oodb {
 
+        File::Object::SharedPtr File::Object::Address::Load (
+                File *file,
+                Subscriber<ObjectEvents> *subscriber) const {
+            SharedPtr object{nullptr};
+            if (THEKOGANS_UTIL_LIKELY (file != nullptr)) {
+                if (IsHandle ()) {
+                    object = file->GetObjectDepot ()->GetObject (GetHandle ());
+                }
+                else if (GetOffset () != 0) {
+                    ObjectRange range (file, GetOffset ());
+                    range >> object;
+                    if (subscriber != nullptr) {
+                        object->Producer<File::ObjectEvents>::Subscribe (*subscriber);
+                    }
+                }
+            }
+            return object;
+        }
+
+        void File::Object::Address::Retain (
+                File *file,
+                Object *object,
+                Subscriber<ObjectEvents> *subscriber) const {
+            if (THEKOGANS_UTIL_LIKELY (file != nullptr)) {
+                if (IsHandle ()) {
+                    file->GetObjectDepot ()->AddObjectReference (GetHandle ());
+                }
+                else if (object != nullptr && subscriber != nullptr) {
+                    object->Producer<ObjectEvents>::Subscribe (*subscriber);
+                }
+            }
+        }
+
+        void File::Object::Address::Release (
+                File *file,
+                Object *object,
+                Subscriber<ObjectEvents> *subscriber) const {
+            if (THEKOGANS_UTIL_LIKELY (file != nullptr)) {
+                if (IsHandle ()) {
+                    file->GetObjectDepot ()->ReleaseObjectReference (GetHandle ());
+                }
+                else {
+                    if (object != nullptr && subscriber != nullptr) {
+                        object->Producer<ObjectEvents>::Unsubscribe (*subscriber);
+                    }
+                    if (object != nullptr) {
+                        object->FreeBlock ();
+                    }
+                    else if (GetOffset () != 0) {
+                        Object::Destroy (file, GetOffset ());
+                    }
+                }
+            }
+        }
+
         THEKOGANS_UTIL_IMPLEMENT_DYNAMIC_CREATABLE_ABSTRACT_BASE (thekogans::oodb::File::Object)
 
     #if defined (THEKOGANS_OODB_TYPE_Static)
@@ -48,27 +103,6 @@ namespace thekogans {
             GUIDArrayObject::StaticInitEx ();
         }
     #endif // defined (THEKOGANS_OODB_TYPE_Static)
-
-        File::Object::SharedPtr File::Object::Load (
-                File *file,
-                Address address,
-                Subscriber<ObjectEvents> *subscriber) {
-            if (THEKOGANS_UTIL_LIKELY (file != nullptr && address)) {
-                SharedPtr object;
-                if (address.IsHandle ()) {
-                    object = file->GetObjectDepot ()->GetObject (address.GetHandle ());
-                }
-                else {
-                    ObjectRange range (file, address.GetOffset ());
-                    range >> object;
-                    if (subscriber != nullptr) {
-                        object->Producer<File::ObjectEvents>::Subscribe (*subscriber);
-                    }
-                }
-                return object;
-            }
-            return nullptr;
-        }
 
         void File::Object::Destroy (
                 File *file,
@@ -243,7 +277,7 @@ namespace thekogans {
                 "Calling File::Object::Reload on a destroyed object.");
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 ObjectRange range (file, offset);
-                if (THEKOGANS_UTIL_LIKELY (range.context.WeakCompare (util::SerializableHeader{Type (), Version ()}))) {
+                if (THEKOGANS_UTIL_LIKELY (range.context.WeakCompare ({Type (), Version ()}))) {
                     size = range.context.size;
                     Read (range);
                 }

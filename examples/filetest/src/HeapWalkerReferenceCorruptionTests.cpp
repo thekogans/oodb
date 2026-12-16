@@ -100,13 +100,13 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             oodb::File::Transaction tx (file.Get ());
             oodb::File::Registry *reg = file->GetRegistry ();
             oodb::BTree::SharedPtr treeA = oodb::File::Object::Create<oodb::BTree> (
-                file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), true);
+                file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), true);
             reg->InsertValue ("treeA", treeA);
 
             oodb::StringObject::SharedPtr v1 =
-                oodb::File::Object::Create<oodb::StringObject> (file.Get (), 0, "value_one");
+                oodb::File::Object::Create<oodb::StringObject> (file.Get (), "value_one");
             oodb::StringObject::SharedPtr v2 =
-                oodb::File::Object::Create<oodb::StringObject> (file.Get (), 0, "value_two");
+                oodb::File::Object::Create<oodb::StringObject> (file.Get (), "value_two");
             treeA->Insert (new oodb::StringKey ("k1"), v1);
             treeA->Insert (new oodb::StringKey ("k2"), v2);
             tx.Commit ();
@@ -189,10 +189,10 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
         {
             oodb::File::Transaction tx (file.Get ());
             oodb::BTree::SharedPtr treeA = oodb::File::Object::Create<oodb::BTree> (
-                file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), false);
+                file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), false);
             reg->InsertValue ("treeA", treeA);
             ReferenceObject::SharedPtr reference = oodb::File::Object::Create<ReferenceObject> (
-                file.Get (), 0, treeA);
+                file.Get (), treeA);
             reg->InsertValue ("treeAReference", reference);
             tx.Commit ();
         }
@@ -221,9 +221,9 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
         {
             oodb::File::Transaction tx (file.Get ());
             oodb::StringObject::SharedPtr string = oodb::File::Object::Create<oodb::StringObject> (
-                file.Get (), 0, "foobar");
+                file.Get (), "foobar");
             ReferenceObject::SharedPtr reference = oodb::File::Object::Create<ReferenceObject> (
-                file.Get (), 0, string);
+                file.Get (), string);
             reg->InsertValue ("stringReference", reference);
             tx.Commit ();
         }

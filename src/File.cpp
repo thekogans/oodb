@@ -109,7 +109,7 @@ namespace thekogans {
             }
             ObjectRange headerRange (this, Header::BLOCK_OFFSET);
             if (THEKOGANS_UTIL_LIKELY (
-                    headerRange.context.WeakCompare (util::SerializableHeader{Header::TYPE, Header::VERSION}))) {
+                    headerRange.context.WeakCompare ({Header::TYPE, Header::VERSION}))) {
                 headerRange >> header;
             }
             else {
@@ -167,7 +167,7 @@ namespace thekogans {
         #endif // defined (TOOLCHAIN_OS_OSX)
             Transaction transaction (this);
             header = Object::Create<Header> (
-                this, 0, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress, secure);
+                this, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress, secure);
             transaction.Commit ();
         }
 

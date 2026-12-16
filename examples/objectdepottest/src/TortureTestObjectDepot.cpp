@@ -86,7 +86,7 @@ void TortureTestObjectDepot (const std::string &dbPath) {
                     if (choice < 40) {
                         // Unthrottled AddObject: slams past capacity and verifies clean {} backpressure
                         auto obj = oodb::File::Object::Create<oodb::StringObject> (
-                            file.Get (), 0, "wave1_t" + std::to_string (t) + "_op" + std::to_string (op));
+                            file.Get (), "wave1_t" + std::to_string (t) + "_op" + std::to_string (op));
                         oodb::File::Object::Handle h = depot->AddObject (*obj);
                         if (h) {
                             registry->InsertValue ("key_" + std::to_string (++counter), obj);
@@ -130,7 +130,7 @@ void TortureTestObjectDepot (const std::string &dbPath) {
         for (util::ui32 i = 0; i < BUCKETS; ++i) {
             if (sharedTable[i].rawHandle.load (std::memory_order_relaxed) == 0) {
                 auto obj = oodb::File::Object::Create<oodb::StringObject> (
-                    file.Get (), 0, "wave1_fill_" + std::to_string (i));
+                    file.Get (), "wave1_fill_" + std::to_string (i));
                 oodb::File::Object::Handle h = depot->AddObject (*obj);
                 if (h) {
                     sharedTable[i].rawHandle.store (h.value, std::memory_order_relaxed);
@@ -230,7 +230,7 @@ void TortureTestObjectDepot (const std::string &dbPath) {
                                 // Release & allocate new slot -> dirties slots and potentially new slabs
                                 depot->ReleaseObjectReference (h);
                                 auto replacement = oodb::File::Object::Create<oodb::StringObject> (
-                                    file.Get (), 0, "uncommitted_replacement_" + std::to_string (i));
+                                    file.Get (), "uncommitted_replacement_" + std::to_string (i));
                                 depot->AddObject (*replacement);
                                 registry->InsertValue ("key_" + std::to_string (++counter), replacement);
                             }
@@ -280,7 +280,7 @@ void TortureTestObjectDepot (const std::string &dbPath) {
 
             for (int tr = 0; tr < NUM_TREES; ++tr) {
                 trees[tr] = oodb::File::Object::Create<oodb::BTree> (
-                    file.Get (), 0, oodb::StringKey::GetContext (), util::SerializableHeader (), true);
+                    file.Get (), oodb::StringKey::GetContext (), util::SerializableHeader (), true);
                 registry->InsertValue ("torture_tree_" + std::to_string (tr), trees[tr]);
             }
 

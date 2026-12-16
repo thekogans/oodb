@@ -28,6 +28,29 @@
 namespace thekogans {
     namespace pathfinder {
 
+        Root::Root (
+                std::string path_,
+                oodb::File::Object::Address pathBTreeAddress,
+                oodb::File::Object::Address componentBTreeAddress,
+                bool active_) :
+                path (path_),
+                pathBTree (pathBTreeAddress.Load (Database::Instance ()->GetFile ())),
+                componentBTree (componentBTreeAddress.Load (Database::Instance ()->GetFile ())),
+                active (active_) {
+            if (pathBTree == nullptr) {
+                pathBTree = oodb::File::Object::Create<oodb::BTree> (
+                    Database::Instance ()->GetFile (),
+                    oodb::GUIDKey::GetContext (),
+                    oodb::StringObject::GetContext ());
+            }
+            if (componentBTree == nullptr) {
+                componentBTree = oodb::File::Object::Create<oodb::BTree> (
+                    Database::Instance ()->GetFile (),
+                    oodb::StringKey::GetContext (),
+                    oodb::GUIDArrayObject::GetContext ());
+            }
+        }
+
         void Root::Scan (IgnoreList::SharedPtr ignoreList) {
             if (!path.empty ()) {
                 Delete ();
@@ -55,7 +78,6 @@ namespace thekogans {
             pathBTree =
                 oodb::File::Object::Create<oodb::BTree> (
                     Database::Instance ()->GetFile (),
-                    0,
                     oodb::GUIDKey::GetContext (),
                     oodb::StringObject::GetContext ());
             Produce (
@@ -67,7 +89,6 @@ namespace thekogans {
             componentBTree =
                 oodb::File::Object::Create<oodb::BTree> (
                     Database::Instance ()->GetFile (),
-                    0,
                     oodb::StringKey::GetContext (),
                     oodb::GUIDArrayObject::GetContext ());
             Produce (
@@ -198,7 +219,7 @@ namespace thekogans {
             oodb::GUIDKey::SharedPtr pathKey (
                 new oodb::GUIDKey (util::GUID::FromBuffer (path.data (), path.size ())));
             oodb::StringObject::SharedPtr pathValue =
-                oodb::File::Object::Create<oodb::StringObject> (pathBTree->GetFile (), 0, path);
+                oodb::File::Object::Create<oodb::StringObject> (pathBTree->GetFile (), path);
             if (pathBTree->Insert (pathKey, pathValue)) {
                 Produce (
                     std::bind (
@@ -222,7 +243,7 @@ namespace thekogans {
                     else {
                         oodb::GUIDArrayObject::SharedPtr componentValue =
                             oodb::File::Object::Create<oodb::GUIDArrayObject> (
-                                componentBTree->GetFile (), 0, std::vector<util::GUID>{pathKey->key});
+                                componentBTree->GetFile (), std::vector<util::GUID>{pathKey->key});
                         componentBTree->Insert (componentKey, componentValue);
                     }
                 }
@@ -251,8 +272,8 @@ namespace thekogans {
                 const Root::SharedPtr &root) {
             serializer <<
                 root->path <<
-                root->pathBTree->GetOffset () <<
-                root->componentBTree->GetOffset () <<
+                root->pathBTree->GetAddress () <<
+                root->componentBTree->GetAddress () <<
                 root->active;
             return serializer;
         }
@@ -261,11 +282,11 @@ namespace thekogans {
                 util::Serializer &serializer,
                 Root::SharedPtr &root) {
             std::string path;
-            oodb::File::OffsetType pathBTreeOffset;
-            oodb::File::OffsetType componentBTreeOffset;
+            oodb::File::Object::Address pathBTreeAddress;
+            oodb::File::Object::Address componentBTreeAddress;
             bool active;
-            serializer >> path >> pathBTreeOffset >> componentBTreeOffset >> active;
-            root.Reset (new Root (path, pathBTreeOffset, componentBTreeOffset, active));
+            serializer >> path >> pathBTreeAddress >> componentBTreeAddress >> active;
+            root.Reset (new Root (path, pathBTreeAddress, componentBTreeAddress, active));
             return serializer;
         }
 
