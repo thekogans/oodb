@@ -1,5 +1,5 @@
 <thekogans_make organization = "thekogans"
-                project = "filetest"
+                project = "filetests"
                 project_type = "program"
                 major_version = "0"
                 minor_version = "1"

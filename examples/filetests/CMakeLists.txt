@@ -3,12 +3,12 @@ cmake_minimum_required(VERSION 3.16...3.25)
 # ==============================================================================
 # 1. Project Initialization & Program Metadata
 # ==============================================================================
-set(THEKOGANS_OBJECTDEPOTTEST_MAJOR_VERSION 0)
-set(THEKOGANS_OBJECTDEPOTTEST_MINOR_VERSION 2)
-set(THEKOGANS_OBJECTDEPOTTEST_PATCH_VERSION 0)
+set(THEKOGANS_FILETESTS_MAJOR_VERSION 0)
+set(THEKOGANS_FILETESTS_MINOR_VERSION 2)
+set(THEKOGANS_FILETESTS_PATCH_VERSION 0)
 
-project(thekogans_objectdepottest
-    VERSION ${THEKOGANS_OBJECTDEPOTTEST_MAJOR_VERSION}.${THEKOGANS_OBJECTDEPOTTEST_MINOR_VERSION}.${THEKOGANS_OBJECTDEPOTTEST_PATCH_VERSION}
+project(thekogans_filetests
+    VERSION ${THEKOGANS_FILETESTS_MAJOR_VERSION}.${THEKOGANS_FILETESTS_MINOR_VERSION}.${THEKOGANS_FILETESTS_PATCH_VERSION}
     LANGUAGES C CXX
 )
 
@@ -22,26 +22,26 @@ find_package(thekogans_oodb 0.1 REQUIRED)
 # ==============================================================================
 # 3. Main Program Target Construction
 # ==============================================================================
-add_executable(thekogans_objectdepottest)
+add_executable(thekogans_filetests)
 
 # Track program-specific versions if your internal source files depend on them
-target_compile_definitions(thekogans_objectdepottest PRIVATE
-    THEKOGANS_OBJECTDEPOTTEST_MAJOR_VERSION=${THEKOGANS_OBJECTDEPOTTEST_MAJOR_VERSION}
-    THEKOGANS_OBJECTDEPOTTEST_MINOR_VERSION=${THEKOGANS_OBJECTDEPOTTEST_MINOR_VERSION}
-    THEKOGANS_OBJECTDEPOTTEST_PATCH_VERSION=${THEKOGANS_OBJECTDEPOTTEST_PATCH_VERSION}
+target_compile_definitions(thekogans_filetests PRIVATE
+    THEKOGANS_FILETESTS_MAJOR_VERSION=${THEKOGANS_FILETESTS_MAJOR_VERSION}
+    THEKOGANS_FILETESTS_MINOR_VERSION=${THEKOGANS_FILETESTS_MINOR_VERSION}
+    THEKOGANS_FILETESTS_PATCH_VERSION=${THEKOGANS_FILETESTS_PATCH_VERSION}
 )
 
 # Set up local headers search scope mirroring private = "yes"
-target_include_directories(thekogans_objectdepottest PRIVATE
+target_include_directories(thekogans_filetests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 # Program Source Units
-target_sources(thekogans_objectdepottest PRIVATE
-    src/RunObjectDepotTest.cpp
-    src/StressTestObjectDepot.cpp
-    src/TortureTestObjectDepot.cpp
+target_sources(thekogans_filetests PRIVATE
+    src/AllocatorEdgeCaseTests.cpp
+    src/HeapWalkerCorruptionTests.cpp
+    src/HeapWalkerReferenceCorruptionTests.cpp
     src/main.cpp
 )
 
@@ -49,11 +49,11 @@ target_sources(thekogans_objectdepottest PRIVATE
 # 4. Dependency & System Subsystem Binding
 # ==============================================================================
 # Automatically injects include paths, target features, and linkage properties
-target_link_libraries(thekogans_objectdepottest PRIVATE thekogans::thekogans_oodb thekogans::thekogans_util)
+target_link_libraries(thekogans_filetests PRIVATE thekogans::thekogans_oodb thekogans::thekogans_util)
 
 # Recreates <subsystem>Console</subsystem> specifically for Windows compiler drivers
 if(WIN32)
-    set_target_properties(thekogans_objectdepottest PROPERTIES
+    set_target_properties(thekogans_filetests PROPERTIES
         WIN32_EXECUTABLE FALSE # Sets subsystem explicitly to CONSOLE instead of WINDOWS
     )
 endif()

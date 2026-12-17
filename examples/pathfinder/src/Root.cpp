@@ -170,7 +170,8 @@ namespace thekogans {
                     oodb::GUIDArrayObject::SharedPtr componentValue = it.GetValue ();
                     for (std::size_t i = 0,
                              count = componentValue->value.size (); i < count; ++i) {
-                        oodb::StringObject::SharedPtr value = pathBTree->Find (oodb::GUIDKey (componentValue->value[i]));
+                        oodb::StringObject::SharedPtr value =
+                            pathBTree->Find (oodb::GUIDKey (componentValue->value[i]));
                         if (value != nullptr) {
                             std::string path = value->value;
                             std::vector<std::string> pathComponents;
@@ -186,10 +187,6 @@ namespace thekogans {
                                     pathComponents.begin (),
                                 #endif // defined (TOOLCHAIN_OS_Windows)
                                     pathComponents.end (),
-                                    // If we don't care about order we skip the first
-                                    // pattern component because FindFirst above just
-                                    // found it. Otherwise we need to make sure components
-                                    // come in order.
                                     patternBegin,
                                     patternEnd,
                                     ignoreCase,
