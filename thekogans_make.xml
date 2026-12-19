@@ -45,6 +45,7 @@
     <cpp_source>BTreeAllocatorBTree.cpp</cpp_source>
     <cpp_source>BTreeKeys.cpp</cpp_source>
     <cpp_source>BTreeRegistry.cpp</cpp_source>
+    <cpp_source>Config.cpp</cpp_source>
     <cpp_source>File.cpp</cpp_source>
     <cpp_source>Header.cpp</cpp_source>
     <cpp_source>HeapWalker.cpp</cpp_source>

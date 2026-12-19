@@ -96,6 +96,9 @@ struct _LIB_THEKOGANS_OODB_DECL Object :
         constexpr explicit operator bool () const noexcept {
             return GetIndex () != 0;
         }
+        constexpr operator util::ui64 () const {
+            return value;
+        }
 
         constexpr bool operator == (const Handle &other) const noexcept {
             return value == other.value;
@@ -152,6 +155,9 @@ struct _LIB_THEKOGANS_OODB_DECL Object :
         constexpr explicit operator bool () const noexcept {
             return static_cast<bool> ((value & ~HANDLE_MASK) != 0);
         }
+        constexpr operator util::ui64 () const {
+            return value;
+        }
 
         constexpr bool operator == (const Address &other) const noexcept {
             return value == other.value;
@@ -192,16 +198,6 @@ protected:
     friend struct ObjectDepot;
 
 public:
-    //                         |       init       |
-    // -------+----------------+------------------+
-    //  file  |   == nullptr   |   != nullptr     |
-    // -------+----------------+------------------+
-    // offset | zombie state   | brand new object |
-    //  == 0  | ctor only.     | set dirty.       |
-    // -------+----------------+------------------+
-    //        | error state    | a file backed    |
-    //  != 0  |                | object, reload.  |
-    // -------+----------------+------------------+
     template<typename T, typename... Args>
     static typename T::SharedPtr Create (
             File *file,
@@ -287,6 +283,16 @@ public:
     /// dirty == false, Unsubscribe.
     virtual void SetDirty () override;
 
+    //                         |       init       |
+    // -------+----------------+------------------+
+    //  file  |   == nullptr   |   != nullptr     |
+    // -------+----------------+------------------+
+    // offset | zombie state   | brand new object |
+    //  == 0  | ctor only.     | set dirty.       |
+    // -------+----------------+------------------+
+    //        | error state    | a file backed    |
+    //  != 0  |                | object, reload.  |
+    // -------+----------------+------------------+
     virtual void Init (
         File *file_,
         OffsetType offset_);

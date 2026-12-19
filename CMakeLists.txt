@@ -78,6 +78,7 @@ target_sources(thekogans_oodb PRIVATE
     src/BTreeAllocatorBTree.cpp
     src/BTreeKeys.cpp
     src/BTreeRegistry.cpp
+    src/Config.cpp
     src/File.cpp
     src/Header.cpp
     src/HeapWalker.cpp
